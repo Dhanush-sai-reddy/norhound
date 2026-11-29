@@ -131,6 +131,17 @@ any later commit would have matched the same pattern.
 4. Paid-derived data files moved out of `out/`; `.gitignore` blocks `.env`.
 5. 626 tests pass, 8 skipped.
 
+**Clean-machine proof (`efe55cdd`, 29 Nov 2026).** A fresh `git clone
+--depth 1 --branch main`, an empty `uv sync`, and the one command
+`bash scripts/run_official_batch.sh --batch batch3.jsonl` exited **0**: 3 inputs
+→ 3 terminal envelopes (all `state: complete`, org numbers matching the input
+exactly), 375 claims with explicit availability states, identity precision 1.0,
+0 wrong-company publications, `third_party_cost_usd: 0`, 81 requests measured by
+the run's own counter, runtime 980 s. Two real runnability bugs were found and
+fixed this way: the report stage crashed counting claims on the bare-number
+batch file, and the scripts hard-coded `uv` (they now prefer the project
+`.venv`, then `uv run`, then `python3`).
+
 **Rules that follow from this:**
 - Never add a keyed or paid connector, even behind an opt-in flag.
 - Never store a raw page body without running it through
