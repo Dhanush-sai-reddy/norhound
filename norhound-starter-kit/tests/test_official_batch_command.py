@@ -144,6 +144,27 @@ class RunReportTests(unittest.TestCase):
         self.assertEqual(report["outputs"]["claims"], 1)
         self.assertEqual(report["identity_precision"], 1.0)
 
+    def test_a_bare_number_manifest_counts_rows_not_claims(self) -> None:
+        """`entry.jsonl` is the supplied batch: one organisation number per line.
+
+        Counting claims on those rows crashed the report stage on a clean clone
+        (`AttributeError: 'int' object has no attribute 'get'`), so the one
+        command the evaluator runs exited non-zero after a full run.
+        """
+        from scripts import build_official_run_report as report_builder
+
+        with tempfile.TemporaryDirectory() as tmp:
+            run_dir = Path(tmp)
+            (run_dir / "entry.jsonl").write_text(
+                "996493660\n986678298\n916498721\n", encoding="utf-8"
+            )
+            (run_dir / "external-final.jsonl").write_text(
+                json.dumps({"id": "obs-1"}) + "\n", encoding="utf-8"
+            )
+            report = report_builder.build(run_dir)
+
+        self.assertEqual(report["outputs"]["manifest_rows"], 3)
+
     def test_an_unmeasured_request_count_is_a_bound_not_a_guess(self) -> None:
         from scripts import build_official_run_report as report_builder
 

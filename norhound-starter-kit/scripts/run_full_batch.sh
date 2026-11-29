@@ -54,6 +54,18 @@ DOMAIN_INDEX="${DOMAIN_INDEX:-data/registry-domain-unique.jsonl.gz}"
 say() { printf '\n=== %s ===\n' "$*"; }
 run() { printf '+ %s\n' "$*"; "$@"; }
 
+# Same interpreter choice as run_official_batch.sh: the project venv, then
+# `uv run`, then a plain interpreter, so the run does not depend on which
+# installer the machine used.
+if [[ -x "$ROOT/.venv/bin/python" ]]; then
+  PY=("$ROOT/.venv/bin/python")
+elif command -v uv >/dev/null 2>&1; then
+  PY=(uv run python)
+else
+  PY=(python3)
+fi
+py() { run "${PY[@]}" "$@"; }
+
 say "0. official inputs (keyless public downloads)"
 if [[ ! -s "$UNIVERSE" ]]; then
   run curl -sSL --retry 3 -o "$UNIVERSE" \
@@ -66,7 +78,7 @@ fi
 
 say "1. sole-declarer domain index (register domains claimed by exactly one org)"
 if [[ ! -s "$DOMAIN_INDEX" ]]; then
-  run uv run python scripts/build_registry_domain_index.py \
+  py scripts/build_registry_domain_index.py \
     --register "$BRREG_JSON" \
     --output "$DOMAIN_INDEX" \
     --report "$OUT/domain-index-report.json"
@@ -89,7 +101,7 @@ else
   if [[ "$COUNT" -lt 1000 ]]; then
     SMOKE_FLAG="--allow-smoke"
   fi
-  run uv run python select_entry_batch.py \
+  py select_entry_batch.py \
     --universe "$UNIVERSE" \
     --count "$COUNT" \
     --seed "$SEED" \
@@ -100,7 +112,7 @@ else
 fi
 
 say "3. base batch: registry enrichment + exact-identity website capture"
-run uv run python scripts/run_competition_batch.py \
+py scripts/run_competition_batch.py \
   --organisations "$OUT/entry.jsonl" \
   --bulk "$BRREG_JSON" \
   --profiles-output "$OUT/profiles.jsonl" \
@@ -111,7 +123,7 @@ run uv run python scripts/run_competition_batch.py \
   --workers "$WORKERS"
 
 say "4. promote sites proved by the register's own website filing"
-run uv run python scripts/promote_registry_declared_sites.py \
+py scripts/promote_registry_declared_sites.py \
   --profiles "$OUT/profiles.jsonl" \
   --output "$OUT/profiles-promoted.jsonl" \
   --report "$OUT/promote-report.json" \
@@ -133,7 +145,7 @@ SLOW_FLAGS=""
 if [[ "${SLOW_STAGES:-0}" == "1" ]]; then
   SLOW_FLAGS="--workforce-pdf"
 fi
-run uv run python scripts/run_external_pipeline.py \
+py scripts/run_external_pipeline.py \
   --profiles "$OUT/profiles-promoted.jsonl" \
   --envelopes "$OUT/envelopes.jsonl" \
   --prefix "$OUT/batch" \
@@ -178,7 +190,7 @@ for tag in activity news jobs rolecards sole-declarer ats nav nav-search registr
   fi
 done
 [[ ${#INPUTS[@]} -gt 0 ]] || { echo "no connector outputs found"; exit 1; }
-run uv run python scripts/merge_external_outputs.py \
+py scripts/merge_external_outputs.py \
   --inputs "${INPUTS[@]}" \
   --output "$OUT/external-final.jsonl" \
   --report "$OUT/merge-report.json" \
@@ -187,14 +199,14 @@ run uv run python scripts/merge_external_outputs.py \
   --dedupe-latest
 
 say "7. purge wrong-company probes"
-run uv run python scripts/purge_wrong_company_probes.py \
+py scripts/purge_wrong_company_probes.py \
   --observations "$OUT/external-final.jsonl" \
   --profiles "$PROFILES" \
   --output "$OUT/external-final.jsonl" \
   --report "$OUT/purge-report.json"
 
 say "8. re-verify every observation against frozen evidence"
-run uv run python scripts/verify_and_label_observations.py \
+py scripts/verify_and_label_observations.py \
   --profiles "$PROFILES" \
   --observations "$OUT/external-final.jsonl" \
   --labels "$OUT/labels-final.jsonl" \
@@ -202,7 +214,7 @@ run uv run python scripts/verify_and_label_observations.py \
   --domain-index "${DOMAIN_INDEX:-data/registry-domain-unique.jsonl.gz}"
 
 say "9. evaluate the labeled corpus"
-run uv run python scripts/evaluate_external_footprint.py \
+py scripts/evaluate_external_footprint.py \
   --profiles "$PROFILES" \
   --observations "$OUT/external-final.jsonl" \
   --labels "$OUT/labels-final.jsonl" \
@@ -210,7 +222,7 @@ run uv run python scripts/evaluate_external_footprint.py \
   --minimum-audit "$MIN_AUDIT"
 
 say "10. emit the terminal contract envelopes"
-run uv run python scripts/emit_contract_envelope.py \
+py scripts/emit_contract_envelope.py \
   --profiles "$PROFILES" \
   --envelopes "$OUT/envelopes.jsonl" \
   --observations "$OUT/external-final.jsonl" \
@@ -219,13 +231,13 @@ run uv run python scripts/emit_contract_envelope.py \
   --report "$OUT/envelope-report.json"
 
 say "11. deterministic grounded summaries (no model, no key)"
-run uv run python scripts/build_deterministic_summaries.py \
+py scripts/build_deterministic_summaries.py \
   --envelopes "$OUT/envelopes-final.jsonl" \
   --output "$OUT/summaries.jsonl" \
   --report "$OUT/summaries-report.json"
 
 say "12. static viewer"
-run uv run python scripts/build_static_site.py \
+py scripts/build_static_site.py \
   --envelopes "$OUT/envelopes-final.jsonl" \
   --summaries "$OUT/summaries.jsonl" \
   --labels "$OUT/labels-final.jsonl" \
@@ -234,18 +246,18 @@ run uv run python scripts/build_static_site.py \
   --out "$OUT/site"
 
 say "13. recall proxies"
-run uv run python scripts/measure_recall.py \
+py scripts/measure_recall.py \
   --profiles "$PROFILES" \
   --observations "$OUT/external-final.jsonl" \
   --labels "$OUT/labels-final.jsonl" \
   --output "$OUT/measure-final.json" \
   --minimum-audit "$MIN_AUDIT"
-run uv run python scripts/measure_family_recall.py \
+py scripts/measure_family_recall.py \
   --envelopes "$OUT/envelopes-final.jsonl" \
   --output "$OUT/measure-family-final.json"
 
 say "result"
-python3 - "$OUT" <<'PY'
+"${PY[@]}" - "$OUT" <<'PY'
 import json, pathlib, sys
 out = pathlib.Path(sys.argv[1])
 ev = json.loads((out / "eval-final.json").read_text())

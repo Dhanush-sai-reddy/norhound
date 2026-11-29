@@ -49,6 +49,19 @@ MIN_AUDIT="${MIN_AUDIT:-300}"
 say() { printf '\n=== %s ===\n' "$*"; }
 run() { printf '+ %s\n' "$*"; "$@"; }
 
+# The evaluator's machine has Python 3.12+ and may not have `uv`. Prefer the
+# project's own virtualenv, then `uv run`, then a plain interpreter: the run
+# must not depend on which installer was used.
+if [[ -x "$ROOT/.venv/bin/python" ]]; then
+  PY=("$ROOT/.venv/bin/python")
+elif command -v uv >/dev/null 2>&1; then
+  PY=(uv run python)
+else
+  PY=(python3)
+fi
+# `uv run` needs the project root as cwd; the others do not care.
+py() { run "${PY[@]}" "$@"; }
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --batch) BATCH="$2"; shift 2 ;;
@@ -76,7 +89,7 @@ BATCH_ROWS="$(wc -l < "$BATCH" | tr -d ' ')"
 echo "batch: $BATCH ($BATCH_ROWS rows)"
 # The batch contract is one terminal envelope per input, so the input count is
 # checked before any work starts.
-BATCH_ORGS="$(uv run python - "$BATCH" <<'PY'
+BATCH_ORGS="$(py - "$BATCH" <<'PY'
 import sys
 sys.path.insert(0, "src")
 from norway_company_agent.batch import read_organisation_numbers
@@ -98,19 +111,19 @@ WIKIDATA_INDEX="${WIKIDATA_INDEX:-data/wikidata-index.jsonl}"
 GLEIF_INDEX="${GLEIF_INDEX:-data/gleif-index.jsonl}"
 if [[ "$REBUILD_INDEXES" == "1" ]]; then
   mkdir -p "$CACHE"
-  run uv run python scripts/run_nav_job_feed_connector.py \
+  py scripts/run_nav_job_feed_connector.py \
     --build-index --index "$CACHE/nav-job-index.jsonl" --days 183 --workers 24
   # A freshly built index is keyed by the advertising sub-unit. Most postings
   # belong to a sub-unit whose parent is the company in the batch, so the index
   # is re-keyed to the parent before it is used. Skipping this step drops the
   # NAV postings from 52 companies to 3 in a 1,000-company run.
-  run uv run python scripts/run_nav_job_feed_connector.py \
+  py scripts/run_nav_job_feed_connector.py \
     --resolve-parents --index "$CACHE/nav-job-index.jsonl" --workers 24
   NAV_INDEX="$CACHE/nav-job-index.jsonl"
-  run uv run python scripts/run_wikidata_connector.py \
+  py scripts/run_wikidata_connector.py \
     --build-index --organisations "$BATCH" --index "$CACHE/wikidata-index.jsonl"
   WIKIDATA_INDEX="$CACHE/wikidata-index.jsonl"
-  run uv run python scripts/run_gleif_connector.py \
+  py scripts/run_gleif_connector.py \
     --build-index --index "$CACHE/gleif-index.jsonl"
   GLEIF_INDEX="$CACHE/gleif-index.jsonl"
 else
@@ -146,13 +159,13 @@ fi
 say "4. attach the refresh history"
 if [[ -n "$PREVIOUS" ]]; then
   [[ -s "$PREVIOUS" ]] || { echo "previous envelopes not found: $PREVIOUS" >&2; exit 1; }
-  run uv run python scripts/attach_refresh_changes.py \
+  py scripts/attach_refresh_changes.py \
     --envelopes "$OUT_DIR/envelopes-final.jsonl" \
     --previous "$PREVIOUS" \
     --output "$OUT_DIR/envelopes-final.jsonl" \
     --report "$OUT_DIR/refresh-report.json"
 else
-  run uv run python scripts/attach_refresh_changes.py \
+  py scripts/attach_refresh_changes.py \
     --envelopes "$OUT_DIR/envelopes-final.jsonl" \
     --output "$OUT_DIR/envelopes-final.jsonl" \
     --report "$OUT_DIR/refresh-report.json"
@@ -163,7 +176,7 @@ say "5. rebuild the summaries over the refreshed envelopes"
 # "no prior version to compare against" while the envelopes carry the detected
 # changes. The rubric asks the summary to explain the company, its changes and
 # its unknowns, so the summary is rebuilt over the refreshed envelopes.
-run uv run python scripts/build_deterministic_summaries.py \
+py scripts/build_deterministic_summaries.py \
   --envelopes "$OUT_DIR/envelopes-final.jsonl" \
   --output "$OUT_DIR/summaries.jsonl" \
   --report "$OUT_DIR/summaries-report.json"
@@ -172,7 +185,7 @@ say "6. rebuild the viewer over the refreshed envelopes"
 # The pipeline builds the viewer before this stage, so the pages would carry
 # the old (empty) change list. The viewer is rebuilt here over the refreshed
 # envelopes, with the same inputs the pipeline used.
-run uv run python scripts/build_static_site.py \
+py scripts/build_static_site.py \
   --envelopes "$OUT_DIR/envelopes-final.jsonl" \
   --summaries "$OUT_DIR/summaries.jsonl" \
   --labels "$OUT_DIR/labels-final.jsonl" \
@@ -181,7 +194,7 @@ run uv run python scripts/build_static_site.py \
   --out "$OUT_DIR/site"
 
 say "7. write the machine-readable run report"
-run uv run python scripts/build_official_run_report.py \
+py scripts/build_official_run_report.py \
   --run-dir "$OUT_DIR" \
   --output "$OUT_DIR/official-run-report.json"
 

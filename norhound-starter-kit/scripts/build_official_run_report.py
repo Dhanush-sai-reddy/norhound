@@ -65,6 +65,11 @@ def count_jsonl(path: Path) -> tuple[int, int, int, int, int]:
             except json.JSONDecodeError:
                 continue
             rows += 1
+            # `entry.jsonl` is the supplied batch: one bare organisation number
+            # per line. Counting claims on it crashed the report stage, so a
+            # non-object row counts as one row and nothing else.
+            if not isinstance(row, dict):
+                continue
             claims += len(row.get("claims") or [])
             evidence += len(row.get("evidence") or [])
             operations = row.get("operations") or {}
