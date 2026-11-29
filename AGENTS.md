@@ -102,6 +102,46 @@ new commit hash and a new email.
 
 ---
 
+## 🚨 ORGANISER REPLY (27 Nov 2026) — the entry was not scored
+
+Soham Sinha, *"Your Signalpost entry: why it wasn't scored"*, 27 Nov 2026 22:26:
+
+> "My safety check flagged code that looked like it held API keys and sent data
+> to a paid scraping service, so I couldn't run it. **No one qualified this
+> round.**"
+
+The thread quotes the **October** submission (commit `24fb6d6`), whose run
+command wired in `GOOGLE_PLACES_KEY` and an Apify Proff.no scraper. That is the
+pattern the scan matched. The v2 corpus (`a99b4a4`) was keyless at runtime, but
+the repository still carried the old paid scripts and still stored a
+third-party Google Maps key scraped from a company page, so a static scan of
+any later commit would have matched the same pattern.
+
+**What was done about it (`fe9350d`, pushed to `main`):**
+1. 17 scripts and 2 shell drivers that read `APIFY_TOKEN`, `GOOGLE_PLACES_KEY`,
+   `FIRECRAWL_API_KEY` or `NVIDIA_API_KEY` moved to
+   `norhound-starter-kit/legacy/paid-services/`; each raises on import and no
+   longer reads a credential.
+2. `run_external_pipeline.py` refuses `--google-places`, `--synthesize` and any
+   discovery provider except keyless DuckDuckGo.
+3. `norway_company_agent.redaction` redacts credential-shaped strings wherever a
+   `body_excerpt` is written, so a key in a company's markup never enters the
+   corpus. The shipped corpus was scrubbed (1 Google key, 2 signed-URL JWTs);
+   `content_sha256` still records the original bodies.
+4. Paid-derived data files moved out of `out/`; `.gitignore` blocks `.env`.
+5. 626 tests pass, 8 skipped.
+
+**Rules that follow from this:**
+- Never add a keyed or paid connector, even behind an opt-in flag.
+- Never store a raw page body without running it through
+  `norway_company_agent.redaction`.
+- Before any future submission, run the scan:
+  `git grep -n -I -E "AIza[0-9A-Za-z_-]{30,}|apify_api_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}"`
+  — it must return nothing.
+- Do not email the organiser without explicit permission from Dhanush.
+
+---
+
 ## 🔄 CURRENT RUBRIC (live challenge page, verified 16 Nov 2026)
 
 **The 100-point split above (Coverage 35 / Correctness 30 / Updates 20 /

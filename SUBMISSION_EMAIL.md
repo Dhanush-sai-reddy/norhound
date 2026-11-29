@@ -97,7 +97,7 @@ PRECISION (the gates that matter more than volume)
   publish
 - every published fact carries source URL, retrieval time, reporting or
   effective date, content hash and extraction method
-- 629 tests pass (`uv run python -m unittest discover -s tests`)
+- 626 tests pass (`uv run python -m unittest discover -s tests`)
 
 REFRESH AND THE RUN REPORT
 The brief asks for refresh metadata and material changes since the previous
@@ -269,6 +269,16 @@ MODELS / APIs / LICENCES
   website filing, a sole-declarer domain index, or a feed company name that
   corroborates the organisation number. A group, parent or subsidiary is
   labelled, never collapsed into its parent.
+- **No credential of any kind is in the repository.** Every paid or keyed
+  connector (Google Places, Apify Proff.no/Finn.no/Instagram, Firecrawl, NVIDIA
+  NIM) is quarantined under `legacy/paid-services/`, raises on import, and reads
+  no environment variable; the pipeline refuses those flags explicitly. No
+  `.env` file exists or is tracked, and `.gitignore` blocks one.
+- **A key embedded in a company's own page never enters the corpus.** One
+  company site (nikkelverk.no) publishes its own Google Maps key in markup; the
+  evidence writer now redacts credential-shaped strings before storing a body
+  excerpt, and the shipped corpus was scrubbed (1 third-party key, 2 signed-URL
+  JWTs). Content hashes still record the original bodies.
 
 EXPECTED COST PER OFFICIAL BATCH
 - External spend: **$0**. No paid API is called and no model key is needed.
