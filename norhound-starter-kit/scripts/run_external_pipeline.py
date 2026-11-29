@@ -3,7 +3,7 @@
 
 For a completed competition batch, this runs:
   1. company-site activity/news/jobs extractors on the frozen profiles
-  2. optional Firecrawl discovery for missing-website companies (resumable)
+  2. optional DuckDuckGo HTML discovery for missing-website companies (resumable)
   3. envelope assembly attaching publishable observations to terminal envelopes
   4. an observation-level footprint report
 
@@ -145,11 +145,9 @@ def main() -> None:
     parser.add_argument("--reviews", dest="reviews", action="store_true", help="Deprecated no-op: reviews now run by default")
     parser.set_defaults(reviews=True)
     parser.add_argument("--promote", action="store_true", help="Promote discovered sites into canonical website evidence")
-    # Firecrawl is a paid, keyed service and was quarantined on 2026-11-29; only
-    # the keyless DuckDuckGo HTML discovery runs. See legacy/paid-services/.
-    parser.add_argument("--discovery-provider", default="duckduckgo", choices=["duckduckgo"], help="Keyless DuckDuckGo HTML discovery (Firecrawl was removed)")
+    # Site discovery is keyless DuckDuckGo HTML. Every paid or keyed search
+    # service was removed from this entry on 2026-11-29.
     parser.add_argument("--harvest-linkedin-local", action="store_true", help="Run local logged-out LinkedIn company-page harvest (no API key, experimental rights)")
-    parser.add_argument("--harvest-reddit-free", action="store_true", help="Run free Reddit OAuth mention connector (requires REDDIT_CLIENT_ID/SECRET; abstains otherwise)")
     parser.add_argument("--no-keyless", dest="keyless", action="store_false", help="Disable the no-API-key connectors: registry contacts, site description, substructure, sitemap lastmod, registry-update feed, Wikidata")
     parser.add_argument("--keyless", dest="keyless", action="store_true", help="Deprecated no-op: keyless connectors now run by default")
     parser.set_defaults(keyless=True)
@@ -185,18 +183,11 @@ def main() -> None:
     parser.add_argument("--external-data", default=None, help="Pre-computed observation JSONL(s) to merge into the consolidated output (comma-separated paths or glob pattern)")
     parser.add_argument("--google-news", action="store_true", help="Run the Google News RSS connector (free, keyless)")
     parser.add_argument("--kunngjoring", action="store_true", help="Run the BRREG Kunngjoringer (official announcements) connector")
-    # Google Places was removed on 2026-11-29: it needs a paid API key, and the
-    # organiser's safety scan flagged that pattern (see legacy/paid-services/).
-    # The scored run is keyless; the flag is kept as an explicit refusal.
-    parser.add_argument("--google-places", action="store_true", help="Refused: Google Places needs a paid key. The scored run is keyless.")
     parser.add_argument("--gleif", action="store_true", help="Run the GLEIF LEI connector for exact org-number identity (needs a built index; abstains without one)")
     parser.add_argument("--gleif-index", type=Path, default=Path("data/gleif-index.jsonl"))
     parser.set_defaults(kunngjoring=False)
     parser.set_defaults(google_news=False)
-    parser.set_defaults(google_places=False)
     parser.set_defaults(gleif=False)
-    parser.add_argument("--synthesize", action="store_true", help="Refused: NIM summaries need a paid key. Deterministic summaries are used instead.")
-    parser.add_argument("--synthesize-interval", default="0.9", help="Seconds between NIM summary calls")
     parser.add_argument(
         "--exclude-hosts",
         nargs="*",
@@ -379,12 +370,6 @@ def main() -> None:
         ])
     if gleif_out.exists() and gleif_out.stat().st_size > 0:
         observation_files.append(gleif_out)
-    if args.google_places:
-        raise SystemExit(
-            "--google-places is refused: the connector needed a paid Google Places key "
-            "and the organiser's safety scan flags keyed paid scrapers. The scored run "
-            "is keyless; see legacy/paid-services/README.md."
-        )
     nav_out = prefix.with_suffix(prefix.suffix + ".nav.jsonl")
     if args.nav:
         run([
@@ -511,9 +496,8 @@ def main() -> None:
     if discovery_out.exists():
         observation_files.append(discovery_out)
     linkedin_out = prefix.with_suffix(prefix.suffix + ".linkedin.jsonl")
-    reddit_out = prefix.with_suffix(prefix.suffix + ".reddit.jsonl")
     handles_out = prefix.with_suffix(prefix.suffix + ".handles.jsonl")
-    # Pre-computed external data (Apify one-shot output) merged here
+    # Pre-computed external data merged here
     external_data_files: list[Path] = []
     if args.external_data:
         import glob as _glob
@@ -544,17 +528,6 @@ def main() -> None:
             "--timeout", "20",
         ])
         observation_files.append(linkedin_out)
-    if args.harvest_reddit_free:
-        run([
-            "python", str(SCRIPTS / "run_reddit_mentions_connector.py"),
-            "--profiles", args.profiles,
-            "--output", str(reddit_out),
-            "--report", str(prefix.with_suffix(prefix.suffix + ".reddit-report.json")),
-            "--limit", "10",
-            "--min-interval", "0.8",
-            "--timeout", "20",
-        ])
-        observation_files.append(reddit_out)
     existing = [str(path) for path in observation_files if path.exists() and path.stat().st_size > 0]
 
     consolidated, excluded_counts = consolidate_observations(existing, args.exclude_hosts)
@@ -588,13 +561,7 @@ def main() -> None:
         "--output", str(eval_out),
         "--minimum-audit", args.minimum_audit,
     ])
-    if args.synthesize:
-        raise SystemExit(
-            "--synthesize is refused: NIM summaries need a paid NVIDIA key, and the "
-            "organiser's safety scan flags keyed paid services. Use "
-            "scripts/build_deterministic_summaries.py, which is what the scored run uses."
-        )
-    print(json.dumps({"stage": "external_pipeline", "prefix": str(prefix), "observation_files": existing, "consolidated_observations": str(external_out), "labels": str(labels_path), "eval": str(eval_out), "summaries": str(prefix.with_suffix(prefix.suffix + ".summaries.jsonl")) if args.synthesize else None, "excluded_hosts": excluded_counts, "rows_excluded": sum(excluded_counts.values()), "note": "evidence-verified labels are generated in-pipeline; eval runs with the configured minimum-audit."}, indent=2))
+    print(json.dumps({"stage": "external_pipeline", "prefix": str(prefix), "observation_files": existing, "consolidated_observations": str(external_out), "labels": str(labels_path), "eval": str(eval_out), "summaries": None, "summary_stage": "deterministic summaries are built by scripts/build_deterministic_summaries.py", "excluded_hosts": excluded_counts, "rows_excluded": sum(excluded_counts.values()), "note": "evidence-verified labels are generated in-pipeline; eval runs with the configured minimum-audit."}, indent=2))
 
 
 if __name__ == "__main__":

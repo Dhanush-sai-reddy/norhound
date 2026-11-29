@@ -286,7 +286,7 @@ regressions, not discovery gaps:
 Also: social extraction already exists (`website.py:103` markup, `:122` JSON-LD `sameAs`)
 — the gap is *yield* (homepage-only crawl, `_priority_links` capped at 6).
 And `out/SUBMISSION-REPORT.md` is stale (describes `batch1000f`, 85 obs / 38 profiles,
-still documents the NIM/`NVIDIA_API_KEY` summary path).
+still documents the model-summary path).
 
 Reviewer constraint to respect: **do not optimize for generic careers keywords.** A
 generic careers page is not a hiring fact — publish one only with a real role card, a

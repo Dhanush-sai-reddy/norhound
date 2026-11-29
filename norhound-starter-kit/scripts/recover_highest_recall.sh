@@ -5,7 +5,7 @@
 #   * The best measured recall proxy is 40.33/50 (out/frozen/measure-all+purehelp.json)
 #     built from out/frozen/candidate-all+purehelp.external.jsonl (68,355 rows).
 #   * The shipped submission scores 30.13/50 because the keyless corpus lost the
-#     review/sentiment rows (Google Places is excluded by source policy) and never
+#     review/sentiment rows (excluded hosts are dropped by source policy) and never
 #     ran the Purehelp directory connector, which is keyless and org-number keyed.
 #   * Purehelp alone lifted two_platforms 0.624 -> 1.0 and the whole proxy to 40.33.
 #

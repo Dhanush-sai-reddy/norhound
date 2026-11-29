@@ -136,7 +136,7 @@ uv run python scripts/run_competition_batch.py \
   --expected-count 1000
 
 # 3. External-footprint enrichment: activity/news/jobs on verified sites,
-#    Fagfolkguiden reviews, optional Firecrawl site discovery.
+#    Fagfolkguiden reviews, optional DuckDuckGo HTML site discovery.
 uv run python scripts/run_external_pipeline.py \
   --profiles out/web1000-profiles.jsonl \
   --envelopes out/envelopes.jsonl \
@@ -167,7 +167,7 @@ uv run python scripts/build_deterministic_summaries.py \
   --report out/summaries-report.json
 ```
 
-Network-dependent stages (registry, live website crawl, Firecrawl discovery)
+Network-dependent stages (registry, live website crawl, DuckDuckGo HTML discovery)
 reflect the live web at run time; the sealed results are frozen in `out/`.
 The verification/evaluation (`step 4–5`) and summaries (`step 6`) are
 deterministic given frozen profiles and observations and can be re-run on any
@@ -303,7 +303,7 @@ Read `docs/competition-control-loop.md`, `docs/external-connectors.md` and
 
 - All secrets are supplied through environment variables only; none are stored
   in the repository. The shipped pipeline needs **no key at all**; the optional
-  key `FIRECRAWL_API_KEY` (site discovery) is not used by
+  key for the old search-based site discovery is not used by
   `scripts/run_full_batch.sh`. A missing key degrades cleanly — the
   corresponding connector is skipped or abstains, never errors.
 - Third-party spend is **$0 per official batch**. Every source is a public

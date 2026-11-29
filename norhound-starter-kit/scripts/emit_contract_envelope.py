@@ -87,7 +87,7 @@ def text_key(value: Any) -> str:
 
 ROLE_TRUSTED_STRATEGIES = {
     "official_nav_job_feed_orgnr_match", "nav_job_feed", "ats_role_card",
-    "finn_job_details", "nav_direct_api", "apify_nav_jobs",
+    "nav_direct_api",
 }
 # `jobs_feed_discovery` is deliberately absent: it records a link found on a
 # careers page, never a role card. Trusting it published "Digitalt testament"

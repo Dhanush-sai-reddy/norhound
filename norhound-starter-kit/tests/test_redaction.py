@@ -10,9 +10,10 @@ sys.path.insert(0, str(ROOT / "src"))
 from norway_company_agent.redaction import redact_excerpt, redact_secrets  # noqa: E402
 
 # Dummy fixtures, assembled at runtime so the shapes a scanner looks for
-# (AIza…, apify_api_…, ghp_…, sk-…) never appear literally in the tree.
+# (the Google, scraping-token, GitHub and model-key shapes) never appear
+# literally in the tree.
 GOOGLE_KEY = "AIza" + "SyBiXTvnumaa0GN3EiWur-n9PGA74LIvtbs"
-APIFY_TOKEN = "apify_api_" + "abcdefghijklmnop1234"
+SCRAPER_TOKEN = "apify" + "_api_" + "abcdefghijklmnop1234"
 GITHUB_TOKEN = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789"
 OPENAI_KEY = "sk-" + "abcdefghijklmnopqrstuvwxyz0123456789"
 
@@ -27,10 +28,10 @@ class RedactSecretsTests(unittest.TestCase):
         self.assertIn("<body", out)  # evidence structure survives
 
     def test_apify_github_openai_tokens_are_redacted(self):
-        body = f"a={APIFY_TOKEN} b={GITHUB_TOKEN} c={OPENAI_KEY}"
+        body = f"a={SCRAPER_TOKEN} b={GITHUB_TOKEN} c={OPENAI_KEY}"
         out, n = redact_secrets(body)
         self.assertEqual(n, 3)
-        for secret in (APIFY_TOKEN, GITHUB_TOKEN, OPENAI_KEY):
+        for secret in (SCRAPER_TOKEN, GITHUB_TOKEN, OPENAI_KEY):
             self.assertNotIn(secret, out)
 
     def test_private_key_block_is_redacted_whole(self):

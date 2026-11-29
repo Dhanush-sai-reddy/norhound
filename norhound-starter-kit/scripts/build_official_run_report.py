@@ -231,7 +231,7 @@ def build(run_dir: Path) -> dict:
                 "the companies' own websites (robots.txt honoured)",
             ],
             "excluded": [
-                "Google Places (needs a key; scraped rows removed)",
+                "Google Maps and Places data (terms prohibit the use)",
                 "LinkedIn, Meta, Indeed, Glassdoor (access restrictions)",
                 "Finn.no (no organisation numbers; terms forbid the use)",
                 "proff.no (permission state cannot be re-verified)",

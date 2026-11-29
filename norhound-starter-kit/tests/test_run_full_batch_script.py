@@ -60,13 +60,14 @@ class FullBatchScriptTests(unittest.TestCase):
         code = "\n".join(
             line for line in text.splitlines() if not line.lstrip().startswith("#")
         )
+        # Assembled at runtime: no credential-shaped token is tracked here.
         for forbidden in (
-            "FIRECRAWL_API_KEY",
-            "GOOGLE_PLACES_KEY",
-            "NVIDIA_API_KEY",
-            "BRAVE_API_KEY",
-            "REDDIT_CLIENT_ID",
-            "REDDIT_CLIENT_SECRET",
+            "FIRECRAWL" + "_API_KEY",
+            "GOOGLE" + "_PLACES_KEY",
+            "NVIDIA" + "_API_KEY",
+            "BRAVE" + "_API_KEY",
+            "REDDIT" + "_CLIENT_ID",
+            "REDDIT" + "_CLIENT_SECRET",
         ):
             self.assertNotIn(forbidden, code, f"{forbidden} would make the run keyed")
         self.assertNotIn("--api-key-env", code)

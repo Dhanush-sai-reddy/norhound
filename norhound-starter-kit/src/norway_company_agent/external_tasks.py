@@ -34,9 +34,8 @@ def plan_external_tasks(profile: dict[str, Any]) -> list[dict[str, Any]]:
         }
         tasks.append({"task_id": _task_id(core), **core, "state": "pending"})
 
-    add("google_places_api", "resolve_places_and_public_rating")
-    add("licensed_news_search", "discover_independent_mentions")
-    add("jobs_provider", "discover_active_jobs")
+    add("public_news_search", "discover_independent_mentions")
+    add("public_job_feed", "discover_active_jobs")
     for link in social_links:
         platform = str(link.get("platform") or "")
         url = str(link.get("url") or "")

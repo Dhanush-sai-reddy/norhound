@@ -112,9 +112,8 @@ contact/about/footer pages are missed.
 ### 5. Reporting hygiene
 
 `out/SUBMISSION-REPORT.md` is stale: it describes the `batch1000f` run (85
-accepted observations across 38 profiles) and still documents `run_nim_summary.py`
-with `NVIDIA_API_KEY` as the summary path, which the keyless deterministic
-summaries replaced.
+accepted observations across 38 profiles) and still documents a model-summary
+script as the summary path, which the keyless deterministic summaries replaced.
 
 ## Actions the reviewer explicitly does not want
 

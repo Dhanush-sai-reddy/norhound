@@ -22,15 +22,16 @@ python3 scripts/run_competition_batch.py \
 
 # then, for the externally-audited enrichment stage:
 python3 scripts/run_external_pipeline.py \
-  --profiles <profiles> --envelopes <envelopes> --prefix out/batch --jobs [--reviews] [--synthesize]
+  --profiles <profiles> --envelopes <envelopes> --prefix out/batch --jobs [--reviews]
 ```
 
-Optional grounded summaries run on the enriched envelopes:
+Summaries are deterministic and run on the enriched envelopes - no model and
+no credential are involved:
 
 ```
-NVIDIA_API_KEY=<key> python3 scripts/run_nim_summary.py \
+python3 scripts/build_deterministic_summaries.py \
   --envelopes <envelopes> --output out/<prefix>.summaries.jsonl \
-  --report out/<prefix>.summaries-report.json --min-interval 0.15 --workers 8
+  --report out/<prefix>.summaries-report.json
 ```
 
 Resumable: `--resume` re-runs only organisations not already summarized.

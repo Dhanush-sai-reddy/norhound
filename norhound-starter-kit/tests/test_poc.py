@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT))
 
 from norway_company_agent.evidence import evidence  # noqa: E402
 from norway_company_agent.crawl_events import extract_page_event, merge_profile_events, missing_seed_error_events  # noqa: E402
-from norway_company_agent.discovery import build_company_search_query, choose_search_candidate, parse_brave_web_results, score_search_candidate  # noqa: E402
+from norway_company_agent.discovery import build_company_search_query, choose_search_candidate, score_search_candidate  # noqa: E402
 from norway_company_agent.official import _reserve_history_slot, accounting_obligation_assessment, normalize_entity, normalize_financial_history, normalize_financials, normalize_roles  # noqa: E402
 from norway_company_agent.operations import domain_request_summary, latency_summary, percentile  # noqa: E402
 from norway_company_agent.sampling import deterministic_extension_sample, deterministic_financial_filer_sample, deterministic_website_audit_sample, financial_filer_eligible, normalize_row, stratum  # noqa: E402
@@ -33,9 +33,7 @@ from norway_company_agent.snapshots import SnapshotFetcher  # noqa: E402
 from bs4 import BeautifulSoup  # noqa: E402
 from scripts.build_prototype import compact as compact_prototype, qualification_copy  # noqa: E402
 from scripts.run_competition_batch import sanitize_line_separators, write_jsonl  # noqa: E402
-from scripts.run_brave_discovery import brave_search  # noqa: E402
 from scripts.run_annual_report_workforce_connector import extract_candidate, needs_ocr  # noqa: E402
-from scripts.normalize_google_maps_results import candidate_score  # noqa: E402
 from scripts.run_scrapy_websites import terminal_events_for_run  # noqa: E402
 from scripts.run_sentiment_model import MODEL_REVISION, normalize_generated_label  # noqa: E402
 from scripts.score_company_completeness import score_rows, summarize  # noqa: E402
@@ -77,9 +75,9 @@ class ExternalFootprintTests(unittest.TestCase):
         base = {
             "id": "obs-1",
             "organisation_number": "923609016",
-            "platform": "google_places",
+            "platform": "company_directory",
             "signal_type": "review",
-            "source_url": "https://maps.google.com/example",
+            "source_url": "https://www.fagfolkguiden.no/example",
             "retrieved_at": "2026-08-20T00:00:00Z",
             "content_sha256": "a" * 64,
             "exact_entity": True,
@@ -167,124 +165,6 @@ class ExternalFootprintTests(unittest.TestCase):
         self.assertEqual(result["sentiment"]["status"], "available")
         self.assertEqual(result["sentiment"]["independent_reviewers"], 10)
 
-    def test_google_maps_identity_gate_rejects_neighbor_and_accepts_exact_address(self):
-        profile = {
-            "organisation_number": "938702675",
-            "name": "AF GRUPPEN ASA",
-            "evidence": {
-                "registry": {"value": {
-                    "forretningsadresse.adresse": "Standardveien 1",
-                    "forretningsadresse.postnummer": "0581",
-                    "telefon": "22 89 11 00",
-                }},
-                "website": {"value": {
-                    "final_url": "https://afgruppen.no/",
-                    "identity_assessment": {"publishable": True},
-                }},
-            },
-        }
-        exact = candidate_score(profile, {
-            "title": "AF Gruppen", "address": "Standardveien 1, 0581 Oslo, Norge",
-            "phone": "+47 22 89 11 00", "web_site": "https://afgruppen.no/", "review_count": 21,
-        })
-        neighbor = candidate_score(profile, {
-            "title": "AF Eiendom", "address": "Standardveien 1, 0581 Oslo, Norge",
-            "phone": "+47 22 89 11 00", "web_site": "https://afgruppen.no/eiendom/", "review_count": 0,
-        })
-        self.assertTrue(exact["accepted"])
-        self.assertFalse(neighbor["accepted"])
-
-    def test_google_maps_exact_name_and_postcode_city_can_resolve_operating_address(self):
-        profile = {
-            "organisation_number": "999999999",
-            "name": "EXAMPLE INDUSTRI AS",
-            "evidence": {"registry": {"value": {
-                "forretningsadresse.adresse": "c/o Accountant Other Street 1",
-                "forretningsadresse.postnummer": "4021",
-                "forretningsadresse.poststed": "STAVANGER",
-            }}},
-        }
-        result = candidate_score(profile, {
-            "title": "Example Industri AS", "address": "Factory Road 7, 4021 Stavanger, Norway",
-            "phone": "", "web_site": "", "review_count": 4,
-        })
-        self.assertTrue(result["accepted"])
-        self.assertTrue(result["postcode_city_match"])
-
-    def test_google_maps_trade_name_requires_exact_address_phone_and_no_partial_name_collision(self):
-        profile = {
-            "name": "OSLOFJORDEN EIENDOMSMEGLING AS",
-            "evidence": {"registry": {"value": {
-                "forretningsadresse.adresse": "Stranden 81", "forretningsadresse.postnummer": "0250",
-                "forretningsadresse.poststed": "Oslo", "telefon": "22620000",
-            }}},
-        }
-        candidate = {"title": "PrivatMegleren Premium", "address": "Stranden 81, 0250 Oslo", "phone": "+47 22 62 00 00"}
-        result = candidate_score(profile, candidate)
-        self.assertFalse(result["trade_name_match"])
-        self.assertFalse(result["accepted"])
-        profile["organisation_number"] = "932083108"
-        result = candidate_score(profile, candidate)
-        self.assertTrue(result["trade_name_match"])
-        self.assertTrue(result["accepted"])
-        candidate["phone"] = "+47 99 99 99 99"
-        self.assertFalse(candidate_score(profile, candidate)["accepted"])
-
-    def test_experimental_maps_signals_raise_only_experimental_places_score(self):
-        profile = {
-            "organisation_number": "938702675",
-            "name": "AF GRUPPEN ASA",
-            "evidence": {"website": {"value": {"identity_assessment": {"publishable": False}}}},
-        }
-        common = {
-            "organisation_number": "938702675",
-            "platform": "google_places",
-            "source_url": "https://www.google.com/maps/place/example",
-            "retrieved_at": "2026-08-22T00:00:00Z",
-            "content_sha256": "a" * 64,
-            "exact_entity": True,
-            "identity_proof": [{"type": "registry_address_match", "value": True}],
-            "acquisition_mode": "unofficial_api_experiment",
-            "rights_status": "review_required",
-            "source_class": "public_business_listing",
-            "evidence_span": "AF Gruppen; Standardveien 1; rating=2.5; reviews=21",
-        }
-        observations = [
-            {**common, "id": "place", "signal_type": "place_summary", "strategy": "places_identity_resolution"},
-            {**common, "id": "summary", "signal_type": "review_summary", "strategy": "places_rating_reviews"},
-        ]
-        score = development_score(profile, observations)
-        self.assertEqual(score["score"], 0.0)
-        self.assertEqual(score["experimental_potential_score"], 35.0)
-
-    def test_aggregate_maps_rating_is_experimental_sentiment_and_buzz(self):
-        profile = {
-            "organisation_number": "938702675",
-            "name": "AF GRUPPEN ASA",
-            "evidence": {"website": {"value": {"identity_assessment": {"publishable": False}}}},
-        }
-        common = {
-            "organisation_number": "938702675",
-            "platform": "google_places",
-            "source_url": "https://www.google.com/maps/place/example",
-            "retrieved_at": "2026-08-22T00:00:00Z",
-            "content_sha256": "a" * 64,
-            "exact_entity": True,
-            "identity_proof": [{"type": "registry_address_match", "value": True}],
-            "acquisition_mode": "unofficial_api_experiment",
-            "rights_status": "review_required",
-            "evidence_span": "AF Gruppen; rating=4.4; reviews=21",
-            "metrics": {"rating": 4.4, "rating_scale": 5, "review_count": 21},
-        }
-        observations = [
-            {**common, "id": "summary", "signal_type": "review_summary", "strategy": "places_rating_reviews"},
-            {**common, "id": "buzz", "signal_type": "buzz_metrics", "strategy": "buzz_peer_normalization"},
-        ]
-        score = development_score(profile, observations)
-        self.assertEqual(score["score"], 0.0)
-        self.assertEqual(score["experimental_sentiment_status"], "available")
-        self.assertEqual(score["experimental_potential_score"], 35.0)
-
     def test_task_planner_uses_verified_handles_and_adds_core_connectors(self):
         profile = {
             "organisation_number": "923609016",
@@ -295,10 +175,12 @@ class ExternalFootprintTests(unittest.TestCase):
         }
         tasks = plan_external_tasks(profile)
         connectors = {item["connector"] for item in tasks}
-        self.assertIn("google_places_api", connectors)
-        self.assertIn("jobs_provider", connectors)
+        self.assertIn("public_job_feed", connectors)
         self.assertIn("youtube_connector", connectors)
         self.assertNotIn("permitted_search_api", connectors)
+        # No paid or keyed connector may be planned.
+        self.assertNotIn("google_places_api", connectors)
+        self.assertFalse([c for c in connectors if "places" in c or "brave" in c])
 
     def test_controller_recomputes_sentiment_and_records_marginal_gain(self):
         profile = {
@@ -1292,53 +1174,11 @@ class WebsiteTests(unittest.TestCase):
 
 
 class DiscoveryTests(unittest.TestCase):
-    def test_brave_request_keeps_key_out_of_url_and_parses_in_memory(self):
-        captured = {}
-
-        class Response:
-            status = 200
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_args):
-                return False
-
-            def read(self):
-                return json.dumps({"web": {"results": [{
-                    "url": "https://example.no", "title": "Example AS", "description": "Example in Oslo",
-                }]}}).encode()
-
-        def fake_open(request, timeout):
-            captured["url"] = request.full_url
-            captured["key"] = request.get_header("X-subscription-token")
-            captured["timeout"] = timeout
-            return Response()
-
-        with patch("scripts.run_brave_discovery.urllib.request.urlopen", fake_open):
-            results, operation = brave_search({
-                "name": "Example AS", "organisation_number": "999999999", "municipality": "OSLO",
-            }, "secret-test-key", timeout=3.0, count=5)
-        self.assertEqual(len(results), 1)
-        self.assertEqual(operation["status"], 200)
-        self.assertNotIn("secret-test-key", captured["url"])
-        self.assertEqual(captured["key"], "secret-test-key")
-        self.assertEqual(captured["timeout"], 3.0)
-
     def test_company_query_contains_exact_name_org_and_location(self):
         query = build_company_search_query({
             "name": "Norsk Fiskeeksport AS", "organisation_number": "923 609 016", "municipality": "NOTODDEN",
         })
         self.assertEqual(query, '"Norsk Fiskeeksport AS" 923609016 NOTODDEN')
-
-    def test_brave_parser_is_provider_neutral_candidate_input(self):
-        results = parse_brave_web_results({"web": {"results": [
-            {"url": "https://example.no", "title": "Example AS", "description": "Example in Oslo"},
-            {"title": "Missing URL"},
-        ]}}, query='"Example AS" 999999999')
-        self.assertEqual(len(results), 1)
-        self.assertEqual(results[0]["provider"], "brave_search_api")
-        self.assertEqual(results[0]["rank"], 1)
 
     def test_directory_and_social_results_are_not_company_site_candidates(self):
         profile = {"organisation_number": "923609016", "name": "Example Norge AS", "municipality": "OSLO"}

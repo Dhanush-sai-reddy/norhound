@@ -92,17 +92,31 @@ class ObservationListOrderTests(unittest.TestCase):
         for stage in ("gleif_out", "google_news_out", "kunngjoring_out"):
             self.assertIn(f"observation_files.append({stage})", source)
 
-    def test_google_places_is_refused_not_collected(self) -> None:
-        """Paid keyed scrapers were quarantined on 2026-11-29.
+    def test_no_paid_or_keyed_stage_survives_in_the_pipeline(self) -> None:
+        """The entry is keyless end to end: no paid stage may remain.
 
         The organiser's safety scan flagged the October submission for holding
-        API keys and calling a paid scraping service. The flag must be an
-        explicit refusal, not a silently-missing stage.
+        API keys and calling a paid scraping service, and it was never run.
+        Every paid or keyed connector was removed on 2026-11-29, so the
+        pipeline must contain no flag, no stage and no output path for one.
         """
         source = PIPELINE.read_text(encoding="utf-8")
-        self.assertNotIn("places_out", source)
-        self.assertNotIn("run_google_places_connector", source)
-        self.assertIn("--google-places is refused", source)
+        for gone in (
+            "google_places",
+            "places_out",
+            "run_google_places_connector",
+            "--google-places",
+            "synthesize",
+            "--synthesize",
+            "harvest_reddit_free",
+            "--harvest-reddit-free",
+            "discovery_provider",
+            "--discovery-provider",
+            "api_key_env",
+            "--api-key-env",
+        ):
+            self.assertNotIn(gone, source, f"{gone} would make the run keyed")
+        self.assertNotRegex(source, r"environ\.get\([^)]*(KEY|TOKEN|SECRET)")
 
 
 class AtsStageTests(unittest.TestCase):

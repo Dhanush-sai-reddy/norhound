@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Merge promoted discovery websites back into a frozen profile set.
 
-The discovery connector (run_firecrawl_discovery.py --promote-verified) already
+The discovery connector (run_duckduckgo_discovery.py --promote-verified) already
 applies the identity gate and, for publishable exact-entity sites, stores the
 website under `evidence.website`. This script copies that evidence into the
 base profile set so the external pipeline sees the newly discovered site.

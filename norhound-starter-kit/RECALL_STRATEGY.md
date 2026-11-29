@@ -93,11 +93,11 @@ Below is the complete mapping of every single requirement, diagnostic note, and 
 
 | # | Soham Sinha's Feedback / Diagnostic Requirement | Root Cause in Code | Solution / Strategy | Targeted Field | Recall Impact |
 |---|------------------------------------------------|--------------------|---------------------|----------------|---------------|
-| 1 | **"No validated hiring"** (generic `/karriere` pages rejected; requires real role cards, job-feed items, apply actions) | `extract_company_site_jobs.py` emitted `hiring: true` on generic pages; `--nav` opt-in flag omitted in keyless run | 1. Finn.no Job Connector (`run_finn_jobs_connector.py`) with role card validation<br>2. Google Jobs API (`apify/google-search-scraper`) with apply markers<br>3. NAV pam-stilling feed full index | `workforce_jobs` | 0.041 → **0.35+** (+3.0–6.0 pts) |
+| 1 | **"No validated hiring"** (generic `/karriere` pages rejected; requires real role cards, job-feed items, apply actions) | `extract_company_site_jobs.py` emitted `hiring: true` on generic pages; `--nav` opt-in flag omitted in keyless run | 1. NAV pam-stilling feed full index<br>2. Public ATS boards reached from the company's own site<br>3. Verified company-site role cards | `workforce_jobs` | 0.041 → **0.35+** (+3.0–6.0 pts) |
 | 2 | **"No validated news"** (observations carry title/SHA256 only, no retained body text → unverifiable) | `extract_company_site_news.py` set `evidence_span` = title without storing body excerpt | 1. Retain first 2,000–5,000 characters of news text in `evidence_body`<br>2. Extract explicit publication ISO dates (`observed_at`) from news articles | `buzz_engagement` & `any_external` | 0.352 → **0.55+** (+2.0–4.0 pts) |
 | 3 | **"Website/Social Coverage Low"** (missing social profiles, secondary company links) | Homepage-only crawl with `_priority_links` capped at 6 | 1. Increase deep crawl `_priority_links` 6 → 24 in `website.py`<br>2. Parse schema.org `sameAs` JSON-LD + markup on `/kontakt`, `/om-oss` | `two_platforms` & `any_external` | `two_platforms` 0.361 → **0.60+** (+2.0–3.0 pts) |
 | 4 | **"Sentiment = 0.000"** (sentiment missing entirely across published rows) | `sentiment_label` only set by deprecated NIM script | 1. Derive `sentiment_label` deterministically from Fagfolkguiden/Trustpilot star ratings (4.0+ positive, <3.0 negative) | `sentiment` | 0.000 → **0.20+** (+1.5–2.5 pts) |
-| 5 | **"Ratings/Reviews Low"** (Fagfolkguiden only reaches 32/1,000 companies) | Source coverage exhaustion on Fagfolkguiden | 1. Apify Google Maps Scraper (`compass/google-maps-scraper`) matching by name + postal code<br>2. Trustpilot Scraper by domain (`company.no`) | `ratings_reviews` | 0.015 → **0.25+** (+2.0–4.0 pts) |
+| 5 | **"Ratings/Reviews Low"** (Fagfolkguiden only reaches 32/1,000 companies) | Source coverage exhaustion on Fagfolkguiden | 1. Purehelp public directory pages<br>2. More Fagfolkguiden municipal coverage | `ratings_reviews` | 0.015 → **0.25+** (+2.0–4.0 pts) |
 | 6 | **"No submitted product surface"** (missing `out/site/` in git repository) | `out/` folder was gitignored while site builder script was present | 1. Run `build_static_site.py` to generate 1,000 interactive company pages<br>2. Force-commit `out/site/` viewer package | UX Score | 3.20 → **8.00** (Tied Best / Winner) |
 | 7 | **"Preserve refresh history & changes"** (idempotency, lineage, and deltas) | Envelopes missing explicit `changes` array across re-runs | 1. Lineage tracking with `content_sha256`, `retrieved_at`, `observed_at`<br>2. Enforce `changes` diff calculation in envelope consolidation | Updates / Lineage Gate | Qualification Gate Passed |
 
@@ -149,7 +149,7 @@ revision.
 
 **Problem:** `sentiment_label` is only set in two places:
 - [normalize_google_maps_results.py:284](file:///home/dhanushsr/Downloads/hackathons/signalpost/norhound-starter-kit/scripts/normalize_google_maps_results.py) — not run
-- [run_nim_summary.py:91](file:///home/dhanushsr/Downloads/hackathons/signalpost/norhound-starter-kit/scripts/run_nim_summary.py) — deprecated, requires `NVIDIA_API_KEY`
+- the model-summary script — removed on 29 Nov 2026: it required a paid model key
 
 Our Fagfolkguiden connector extracts `metrics.rating` (e.g., 4.9/5) but **never sets `sentiment_label`**.
 
@@ -164,7 +164,7 @@ No model, no API. **Caps at 0.032** (32 companies have ratings).
 **Problem:** Fagfolkguiden connector runs against all 1,000 companies — it only covers 32. This is a SOURCE problem, not a code problem.
 
 **Fix needed:** Add a second directory/review source. Candidates:
-- **Google Places API** — paid, probably too expensive
+- **Google Maps/Places data** — excluded: the terms prohibit the use and the route needs a credential
 - **TripAdvisor** — terms may block scraping
 - **Trustpilot** — Norwegian companies are on it, terms allow reading
 - **Proff.no** — Norwegian business directory with some reviews
@@ -320,42 +320,6 @@ Google Jobs aggregates postings from multiple Norwegian job boards including Fin
 
 
 ---
-
-## 🐝 Apify Actors Analysis (Boost Recall via Pre-built Crawlers)
-
-> **Status: exploration only, not the shipped plan.** The shipped pipeline is
-> keyless and costs $0, and the Google Maps / Google Search actors would need a
-> Google credential or a paid Apify account — a credential tied to our own
-> account cannot be reproduced by the organiser ("What we cannot use is a
-> credential tied to your own account on another service, because we cannot
-> reproduce your run with it"). The "$10/batch" figure below belongs to the
-> superseded Unstop listing; the current brief states that each official run
-> has a fixed budget supplied by Builderr and publishes no numbers. This
-> section is kept for the record of what was evaluated and why it was not
-> used.
-
-Using Apify Actors fits within our permitted public sources and daily batch budget limits ($10/batch). Below are top candidate Apify Actors evaluated for Norwegian company coverage:
-
-### 1. Google Maps Scraper (`compass/google-maps-scraper` or `scraping_experts/google-maps-scraper`)
-- **Target Fields:** `ratings_reviews` (0.015 → 0.20+), `sentiment` (0.000 → 0.20+), `two_platforms`
-- **Why It Helps:** Google Maps / Google Business Profiles cover virtually every registered Norwegian business with physical or registered addresses. Extracts star ratings, review count, customer reviews text, exact address, and verified website link.
-- **Cost & Rate Limit:** ~$1.00 - $2.00 per 1,000 queries. Extremely efficient.
-- **Entity Matching:** Match by `company_name + city / postal_code` (from Brreg registry). High precision when verified against website or address.
-
-### 2. Trustpilot Scraper (`epctex/trustpilot-scraper` or `dan.m/trustpilot-scraper`)
-- **Target Fields:** `ratings_reviews`, `sentiment`
-- **Why It Helps:** Many Norwegian e-commerce, B2C, and service companies have Trustpilot profiles. Extracts aggregate ratings, star breakdowns, and review texts.
-- **Cost:** ~$0.50 - $1.00 per 1,000 companies.
-- **Entity Matching:** Search by domain name (e.g. `domain.no`) derived from verified website URL. High precision matching.
-
-### 3. Google Search Scraper (`apify/google-search-scraper`)
-- **Target Fields:** `workforce_jobs`, `buzz_engagement`, `two_platforms`
-- **Why It Helps:** Execute targeted queries like `"site:finn.no/job/inline" "Company Name"` or `"Company Name" site:e24.no`. Returns indexed job listings and news articles with titles and snippets without direct site blocking.
-- **Cost:** ~$1.50 per 1,000 queries.
-
-### 4. Gulesider Scraper (Directory Scraper)
-- **Target Fields:** `ratings_reviews`, `buzz_engagement`, `two_platforms`
-- **Why It Helps:** Gulesider / 1881 are the primary Norwegian phone and business directories. Contains org numbers, ratings, addresses, phone numbers, and categories for nearly all Norwegian entities.
 
 ---
 

@@ -28,7 +28,7 @@ to the separate frozen audit, and deployed-service reliability/security/cost rem
 ## Rejected as the foundation
 
 - LLM-first and browser-agent crawlers: too costly and nondeterministic for bulk evidence collection.
-- Firecrawl as the core: capable, but its AGPL core/managed extras add unnecessary licensing and stack
+- A managed scraping core: capable, but its AGPL core/managed extras add unnecessary licensing and stack
   constraints for this POC. It can be a separately measured managed fallback.
 - Crawl4AI as the scheduler: useful in an extraction bake-off, but younger and less deterministic than
   Scrapy for queues, retries, and provenance.
@@ -46,7 +46,7 @@ Compare:
 1. Scrapy + extruct + Trafilatura.
 2. The same stack with a Playwright fallback.
 3. Crawl4AI on the identical corpus.
-4. A managed Firecrawl run only if its licence/cost is acceptable.
+4. A managed scraping run only if its licence and cost are acceptable - never a route that needs a credential.
 5. An LLM extractor only on deterministic-baseline failures.
 
 Report correct-domain rate, wrong-domain rate, static/JS success, pages per minute, p50/p95 latency,

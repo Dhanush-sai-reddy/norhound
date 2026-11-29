@@ -8,7 +8,6 @@ from urllib.parse import urlparse
 
 PLATFORMS = {
     "company_site",
-    "google_places",
     "linkedin",
     "facebook",
     "instagram",

@@ -12,8 +12,9 @@
 #   * Fagfolkguiden            — public directory pages
 #   * the companies' own sites — public pages
 #
-# Nothing here needs GOOGLE_PLACES_KEY, FIRECRAWL_API_KEY, NVIDIA_API_KEY or
-# any other credential. The run is fail-fast: the first failing stage stops it.
+# Nothing here needs a credential of any kind: every source is a free public
+# page or an official open registry, and every paid connector was removed. The
+# run is fail-fast: the first failing stage stops it.
 #
 # Usage:
 #   scripts/run_full_batch.sh                 # full 1,000-company run
@@ -185,7 +186,7 @@ INPUTS=()
 for tag in activity news jobs rolecards sole-declarer ats nav nav-search registry-site purehelp \
            workforce-registry workforce-pdf fagfolk google-news kunngjoring \
            contacts sitedesc substruct sitemap updates wikidata gleif discovery \
-           linkedin reddit handles; do
+           linkedin handles; do
   f="$OUT/batch.$tag.jsonl"
   if [[ -s "$f" ]]; then
     INPUTS+=("$f")

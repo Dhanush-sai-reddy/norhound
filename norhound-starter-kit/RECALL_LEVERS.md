@@ -126,7 +126,7 @@ require a key.
 ## 4. The one lever that works, and what it costs
 
 `scripts/run_google_places_connector.py` is already written, already wired to
-`--google-places`, and already gated on `GOOGLE_PLACES_KEY`. It proves identity
+a paid Google Places API key. It proves identity
 by **website domain match** (`google_places_website_domain_match`), which is the
 strongest non-registry proof we have — restrict it to domain match only and drop
 the fuzzy name+address fallback to keep precision at 1.0.

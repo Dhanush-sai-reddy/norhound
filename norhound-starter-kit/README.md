@@ -260,7 +260,7 @@ uv run python scripts/build_static_site.py \
   --out out/site
 ```
 
-Network-dependent stages (registry, live website crawl, Firecrawl discovery)
+Network-dependent stages (registry, live website crawl, DuckDuckGo HTML discovery)
 reflect the live web at run time; the sealed results are frozen in `out/`.
 The verification/evaluation (`step 4–5`) is deterministic given frozen
 profiles and observations and can be re-run on any checkout.
@@ -386,11 +386,12 @@ Read `docs/competition-control-loop.md`, `docs/external-connectors.md` and
 
 ## Secrets and third-party cost
 
-- All secrets are supplied through environment variables only; none are stored
-  in the repository. The shipped revision needs **no API keys**: summaries are
-  deterministic and all external connectors use free public sources. Optional
-  keys exist only for legacy/optional connectors and degrade cleanly when
-  absent (`NVIDIA_API_KEY`, `FIRECRAWL_API_KEY`).
+- **This entry is keyless and free end to end.** There is no credential of any
+  kind in the repository, no credential environment variable is read anywhere,
+  and every paid or keyed connector was removed on 29 Nov 2026. Summaries are
+  deterministic (rule-based, no model), site discovery uses the keyless
+  DuckDuckGo HTML endpoint, and every other connector reads a free public page
+  or an official open registry.
 - Third-party spend is **$0 per official batch**. The core batch (registry +
   company-site capture) is free; the other connectors (Wikidata/Wikipedia CC0,
   Brønnøysund REST + registry feed, NAV public job feed, sitemaps) are free

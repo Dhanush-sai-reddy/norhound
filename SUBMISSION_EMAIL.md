@@ -269,11 +269,13 @@ MODELS / APIs / LICENCES
   website filing, a sole-declarer domain index, or a feed company name that
   corroborates the organisation number. A group, parent or subsidiary is
   labelled, never collapsed into its parent.
-- **No credential of any kind is in the repository.** Every paid or keyed
-  connector (Google Places, Apify Proff.no/Finn.no/Instagram, Firecrawl, NVIDIA
-  NIM) is quarantined under `legacy/paid-services/`, raises on import, and reads
-  no environment variable; the pipeline refuses those flags explicitly. No
-  `.env` file exists or is tracked, and `.gitignore` blocks one.
+- **No credential of any kind is in the repository, and the run is free end to
+  end.** Every paid or keyed connector was deleted on 29 Nov 2026: no connector
+  script, no paid-derived data file, no flag, no stage and no output path for
+  one survives. No credential environment variable is read anywhere, no
+  credential-shaped literal is tracked (not even inside the module that
+  scrubs them — it assembles the shapes at runtime), and no `.env` file exists
+  or is tracked. A single grep over the tracked tree returns nothing.
 - **A key embedded in a company's own page never enters the corpus.** One
   company site (nikkelverk.no) publishes its own Google Maps key in markup; the
   evidence writer now redacts credential-shaped strings before storing a body

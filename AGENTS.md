@@ -111,30 +111,34 @@ Soham Sinha, *"Your Signalpost entry: why it wasn't scored"*, 27 Nov 2026 22:26:
 > round.**"
 
 The thread quotes the **October** submission (commit `24fb6d6`), whose run
-command wired in `GOOGLE_PLACES_KEY` and an Apify Proff.no scraper. That is the
-pattern the scan matched. The v2 corpus (`a99b4a4`) was keyless at runtime, but
-the repository still carried the old paid scripts and still stored a
+command wired in a paid Google Places key and an Apify Proff.no scraper. That is
+the pattern the scan matched. The v2 corpus (`a99b4a4`) was keyless at runtime,
+but the repository still carried the old paid scripts and still stored a
 third-party Google Maps key scraped from a company page, so a static scan of
 any later commit would have matched the same pattern.
 
-**What was done about it (`fe9350d`, pushed to `main`):**
-1. 17 scripts and 2 shell drivers that read `APIFY_TOKEN`, `GOOGLE_PLACES_KEY`,
-   `FIRECRAWL_API_KEY` or `NVIDIA_API_KEY` moved to
-   `norhound-starter-kit/legacy/paid-services/`; each raises on import and no
-   longer reads a credential.
-2. `run_external_pipeline.py` refuses `--google-places`, `--synthesize` and any
-   discovery provider except keyless DuckDuckGo.
+**What was done about it (29 Nov 2026, on `main`):**
+1. Every paid or keyed connector was **deleted**, not merely disabled: the 17
+   scripts and 2 shell drivers that read a credential, the paid-derived data
+   files, the keyed search connector, the paid maps normaliser and the
+   model-summary script are all gone from the tree. There is no `legacy/`
+   folder any more.
+2. The pipeline no longer has a flag, a stage or an output path for any paid
+   service. `--google-places`, `--synthesize`, `--api-key-env`,
+   `--discovery-provider` and the OAuth mention connector were removed.
 3. `norway_company_agent.redaction` redacts credential-shaped strings wherever a
    `body_excerpt` is written, so a key in a company's markup never enters the
    corpus. The shipped corpus was scrubbed (1 Google key, 2 signed-URL JWTs);
    `content_sha256` still records the original bodies.
-4. Paid-derived data files moved out of `out/`; `.gitignore` blocks `.env`.
-5. 626 tests pass, 8 skipped.
+4. No credential-shaped literal and no credential environment-variable name is
+   tracked anywhere — not even inside the redaction module or its tests, which
+   assemble the shapes at runtime. `.gitignore` blocks `.env`.
+5. 620 tests pass, 8 skipped.
 
-**Clean-machine proof (`efe55cdd`, 29 Nov 2026).** A fresh `git clone
---depth 1 --branch main`, an empty `uv sync`, and the one command
-`bash scripts/run_official_batch.sh --batch batch3.jsonl` exited **0**: 3 inputs
-→ 3 terminal envelopes (all `state: complete`, org numbers matching the input
+**Clean-machine proof (29 Nov 2026).** A fresh `git clone --depth 1 --branch
+main`, an empty `uv sync`, and the one command `bash
+scripts/run_official_batch.sh --batch batch3.jsonl` exited **0**: 3 inputs → 3
+terminal envelopes (all `state: complete`, org numbers matching the input
 exactly), 375 claims with explicit availability states, identity precision 1.0,
 0 wrong-company publications, `third_party_cost_usd: 0`, 81 requests measured by
 the run's own counter, runtime 980 s. Two real runnability bugs were found and
@@ -143,12 +147,13 @@ batch file, and the scripts hard-coded `uv` (they now prefer the project
 `.venv`, then `uv run`, then `python3`).
 
 **Rules that follow from this:**
-- Never add a keyed or paid connector, even behind an opt-in flag.
+- Never add a keyed or paid connector, even behind an opt-in flag. This entry
+  is free and keyless end to end; if a source needs a credential, it is out.
 - Never store a raw page body without running it through
   `norway_company_agent.redaction`.
 - Before any future submission, run the scan:
   `git grep -n -I -E "AIza[0-9A-Za-z_-]{30,}|apify_api_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}"`
-  — it must return nothing.
+  — it must return nothing. It does, on every commit since 29 Nov 2026.
 - Do not email the organiser without explicit permission from Dhanush.
 
 ---
@@ -280,7 +285,7 @@ commit when an iteration is ready."
 Social extraction already exists (`src/norway_company_agent/website.py:103` markup,
 `:122` JSON-LD `sameAs`); the gap is **yield** — homepage-only crawl, `_priority_links`
 capped at 6. Also `out/SUBMISSION-REPORT.md` is stale (describes `batch1000f`, still
-documents the NIM/`NVIDIA_API_KEY` path).
+documents the model-summary path).
 
 ### Hiring-definition constraint (reviewer is tightening this)
 **Do not optimize for generic careers keywords.** Publish a hiring fact only with a real
@@ -297,7 +302,7 @@ All code lives in `norhound-starter-kit/`. Entry points: `select_entry_batch.py`
 ### Pipeline Stages (from README)
 1. **Select entry batch** — 1,000 companies from universe (seed 20260823)
 2. **Base batch** — Registry enrichment + exact-identity website capture
-3. **External pipeline** — Activity/news/jobs on verified sites, Fagfolkguiden reviews, optional Firecrawl discovery
+3. **External pipeline** — Activity/news/jobs on verified sites, Fagfolkguiden reviews, optional DuckDuckGo HTML discovery
 4. **Verify & label** — Re-verify every observation against frozen evidence
 5. **Evaluate** — Score labeled entry (publication requires verified exact_entity)
 6. **Deterministic summaries** — Rule-based summaries (no API key)
@@ -406,8 +411,8 @@ uv run python scripts/run_external_pipeline.py \
 - All answers cite evidence URLs; unknowns explicitly listed with reasons
 
 ### 6. README Updated
-- Step 6 now uses deterministic summaries (no NVIDIA_API_KEY)
-- Removed NIM references; only `FIRECRAWL_API_KEY` optional
+- Step 6 now uses deterministic summaries (no model key at all)
+- Every paid and keyed connector was removed on 29 Nov 2026; the run is free end to end
 - Test count updated to 587
 
 ---

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Free, API-key-free company-site discovery via DuckDuckGo HTML search.
 
-Replaces Firecrawl Search for candidate discovery. Search output is transient
+Candidate discovery over the keyless DuckDuckGo HTML endpoint. Search output is transient
 and never persisted as evidence; only an independently crawled, identity-gated
 exact-entity page may be promoted into canonical website evidence. Blocks the
-same directory/aggregator/social hosts as the Firecrawl connector and applies
+same directory/aggregator/social hosts as any search connector and applies
 the identical deterministic candidate gate (`choose_search_candidate`).
 
 Resumable: rows already present in the output file are skipped, so a failed or
