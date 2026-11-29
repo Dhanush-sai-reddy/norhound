@@ -61,6 +61,9 @@ else
 fi
 # `uv run` needs the project root as cwd; the others do not care.
 py() { run "${PY[@]}" "$@"; }
+# Same, but silent: used inside $( ) where the echoed command would be
+# captured as output instead of shown.
+pys() { "${PY[@]}" "$@"; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -89,7 +92,7 @@ BATCH_ROWS="$(wc -l < "$BATCH" | tr -d ' ')"
 echo "batch: $BATCH ($BATCH_ROWS rows)"
 # The batch contract is one terminal envelope per input, so the input count is
 # checked before any work starts.
-BATCH_ORGS="$(py - "$BATCH" <<'PY'
+BATCH_ORGS="$(pys - "$BATCH" <<'PY'
 import sys
 sys.path.insert(0, "src")
 from norway_company_agent.batch import read_organisation_numbers

@@ -65,6 +65,9 @@ else
   PY=(python3)
 fi
 py() { run "${PY[@]}" "$@"; }
+# Same, but silent: used inside $( ) where the echoed command would be
+# captured as output instead of shown.
+pys() { "${PY[@]}" "$@"; }
 
 say "0. official inputs (keyless public downloads)"
 if [[ ! -s "$UNIVERSE" ]]; then
