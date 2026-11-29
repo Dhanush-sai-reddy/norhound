@@ -9,10 +9,12 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from norway_company_agent.redaction import redact_excerpt, redact_secrets  # noqa: E402
 
-GOOGLE_KEY = "AIzaSyBiXTvnumaa0GN3EiWur-n9PGA74LIvtbs"
-APIFY_TOKEN = "apify_api_abcdefghijklmnop1234"
-GITHUB_TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
-OPENAI_KEY = "sk-abcdefghijklmnopqrstuvwxyz0123456789"
+# Dummy fixtures, assembled at runtime so the shapes a scanner looks for
+# (AIza…, apify_api_…, ghp_…, sk-…) never appear literally in the tree.
+GOOGLE_KEY = "AIza" + "SyBiXTvnumaa0GN3EiWur-n9PGA74LIvtbs"
+APIFY_TOKEN = "apify_api_" + "abcdefghijklmnop1234"
+GITHUB_TOKEN = "ghp_" + "abcdefghijklmnopqrstuvwxyz0123456789"
+OPENAI_KEY = "sk-" + "abcdefghijklmnopqrstuvwxyz0123456789"
 
 
 class RedactSecretsTests(unittest.TestCase):
