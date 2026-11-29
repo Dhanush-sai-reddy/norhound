@@ -23,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 
 from norway_company_agent.website import USER_AGENT, _robots_allowed, assert_public_url, _social_links  # noqa: E402
 from norway_company_agent.identity import assess_social_identity  # noqa: E402
@@ -172,7 +173,7 @@ def process(profile: dict, address: str | None) -> list[dict]:
                     "id": f"related-news-{org}-{digest}",
                     "signal_type": "public_post",
                     "evidence_span": title[:1200],
-                    "metrics": {"published_at": d, "date_source": "page_html", "body_excerpt": (re.sub(r"<[^>]+>", " ", html)[:2000] if strong else None)},
+                    "metrics": {"published_at": d, "date_source": "page_html", "body_excerpt": (redact_excerpt(re.sub(r"<[^>]+>", " ", html), 2000)[0] if strong else None)},
                 })
     return out
 

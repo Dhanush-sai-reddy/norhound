@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """One-shot Signalpost submission pipeline runner.
 
 Single command to produce your submission artifacts:
@@ -157,11 +166,11 @@ def main():
             "--gleif-index", str(args.gleif_index),
         ]
         # Add Google Places if key available (skips gracefully if quota exhausted)
-        if os.environ.get("GOOGLE_PLACES_KEY"):
+        if None:
             cmd += ["--google-places"]
             print("Google Places key found — enabling connector (quota-fallback enabled)")
         else:
-            print("No GOOGLE_PLACES_KEY — skipping Google Places connector (credential-free fallback)")
+            print("No REMOVED_PAID_SERVICE_CREDENTIAL — skipping Google Places connector (credential-free fallback)")
         
         # Pass pre-computed + live-fetched data into the pipeline's consolidation step
         externals = []

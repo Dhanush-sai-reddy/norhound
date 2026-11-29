@@ -9,7 +9,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 
 BODY_CHARS = 2000
 MIN_TEXT = 200
@@ -65,7 +70,7 @@ def main() -> None:
                     break
         text = (text or "").strip()
         if len(text) >= MIN_TEXT:
-            o.setdefault("metrics", {})["body_excerpt"] = text[:BODY_CHARS]
+            o.setdefault("metrics", {})["body_excerpt"] = redact_excerpt(text, BODY_CHARS)[0]
             o["metrics"]["body_source"] = "stored_page_text"
             filled += 1
             by_signal[o.get("signal_type", "?")] = by_signal.get(o.get("signal_type", "?"), 0) + 1

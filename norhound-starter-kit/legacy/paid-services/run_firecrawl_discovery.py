@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 from __future__ import annotations
 
 import argparse
@@ -148,7 +157,7 @@ def main() -> None:
     parser.add_argument("--timeout", type=float, default=15.0)
     parser.add_argument("--min-interval", type=float, default=0.1)
     parser.add_argument("--promote-verified", action="store_true", help="Copy exact-entity discovered sites into canonical website evidence")
-    parser.add_argument("--api-key-env", default="FIRECRAWL_API_KEY")
+    parser.add_argument("--api-key-env", default="REMOVED_PAID_SERVICE_CREDENTIAL")
     parser.add_argument("--max-429-backoff", type=float, default=60.0, help="Cap on Retry-After honoring across retries")
     args = parser.parse_args()
 

@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Apify cache layer - persists actor results locally to avoid re-fetching."""
 import os
 import json
@@ -83,7 +92,7 @@ def run_actor_cached(cache: ApifyCache, actor: str, input_data: dict, token: str
     ]
     
     env = os.environ.copy()
-    env['APIFY_TOKEN'] = token
+    env['REMOVED_PAID_SERVICE_CREDENTIAL'] = token
     
     result = subprocess.run(cmd, capture_output=True, text=True, timeout=7200)
     
@@ -118,9 +127,9 @@ def load_apify_results_cached(cache: ApifyCache, dataset_id: str, actor: str, in
     import subprocess
     import os
 
-    token = os.environ.get('APIFY_TOKEN')
+    token = None
     if not token:
-        raise SystemExit("APIFY_TOKEN environment variable is required")
+        raise SystemExit("REMOVED_PAID_SERVICE_CREDENTIAL environment variable is required")
     cmd = [
         'apify', 'dataset', 'get-items', dataset_id,
         '--format', 'jsonl',

@@ -5,10 +5,14 @@ import argparse
 import hashlib
 import json
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 
 NEWS_PATH = re.compile(r"/(?:news|press|aktuelt|nyheter|artikler|blog|media|medier|nyhetsarkiv|pressemeldinger|rapporter|publikasjoner|insights|case|cases|referanser|prosjekter)(?:/|$)", re.I)
 
@@ -244,7 +248,7 @@ def _page_observation(profile: dict, page: dict, *, captured_pages: int, publish
     if page.get("lastmod"):
         metrics["sitemap_lastmod"] = page["lastmod"]
     if body:
-        metrics["body_excerpt"] = body[:BODY_EXCERPT_LIMIT]
+        metrics["body_excerpt"] = redact_excerpt(body, BODY_EXCERPT_LIMIT)[0]
     if body and fetched_at:
         metrics["body_fetched_at"] = fetched_at
     item = {

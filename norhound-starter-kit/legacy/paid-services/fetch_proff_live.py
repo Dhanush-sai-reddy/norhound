@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Live Proff.no enrichment via Apify for any organisation batch.
 
 Reads organisation numbers from a profiles file, calls the
@@ -6,11 +15,11 @@ Reads organisation numbers from a profiles file, calls the
 and writes raw results to JSONL. Then `store_proff_ratings.py` converts
 them into observation rows.
 
-    APIFY_TOKEN=... python scripts/fetch_proff_live.py \
+    REMOVED_PAID_SERVICE_CREDENTIAL=... python scripts/fetch_proff_live.py \
         --profiles out/submission/profiles.jsonl \
         --output data/proff-latest.jsonl
 
-If APIFY_TOKEN is unset the script exits 0 with a notice, so the
+If REMOVED_PAID_SERVICE_CREDENTIAL is unset the script exits 0 with a notice, so the
 one-shot pipeline below continues with whatever pre-computed data is
 already committed.
 """
@@ -71,9 +80,9 @@ def main() -> int:
     ap.add_argument("--batch-size", type=int, default=BATCH_SIZE)
     args = ap.parse_args()
 
-    token = os.environ.get("APIFY_TOKEN")
+    token = None
     if not token:
-        print("APIFY_TOKEN not set — skipping live Proff.no fetch; "
+        print("REMOVED_PAID_SERVICE_CREDENTIAL not set — skipping live Proff.no fetch; "
               "pipeline will use committed pre-computed data instead.")
         return 0
 

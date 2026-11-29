@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Proff.no company scraper.
 
 Searches Proff.no for each company, extracts org number from search results,
@@ -30,7 +39,7 @@ from bs4 import BeautifulSoup
 
 
 UA = "NorHound/1.0 (+https://github.com/Dhanush-sai-reddy/norhound)"
-APIFY_TOKEN = os.environ.get("APIFY_TOKEN", """")
+REMOVED_PAID_SERVICE_CREDENTIAL = None
 
 
 def utc_now() -> str:
@@ -44,7 +53,7 @@ def fetch_url(url: str, use_browser: bool = True) -> str | None:
         api_url = "https://api.apify.com/v2/acts/apify~web-fetch/run-sync-get-dataset-items"
         input_data = {"url": url, "formats": ["markdown"]}
         headers = {
-            "Authorization": f"Bearer {APIFY_TOKEN}",
+            "Authorization": f"Bearer {REMOVED_PAID_SERVICE_CREDENTIAL}",
             "Content-Type": "application/json",
         }
         req = urllib.request.Request(api_url, data=json.dumps(input_data).encode(), headers=headers, method="POST")

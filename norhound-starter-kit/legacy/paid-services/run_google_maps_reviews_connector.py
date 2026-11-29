@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Google Maps reviews connector via Apify Actor.
 
 Searches Google Maps for each company name, extracts reviews and place details,
@@ -28,7 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-APIFY_TOKEN = os.environ.get("APIFY_TOKEN", "")
+REMOVED_PAID_SERVICE_CREDENTIAL = None
 ACTOR_ID = "memo23/google-maps-reviews-scraper"
 API_BASE = "https://api.apify.com/v2"
 
@@ -67,7 +76,7 @@ def run_actor(queries: list[str], batch_dir: Path) -> list[dict]:
     # Start actor run
     url = f"{API_BASE}/acts/{urllib.parse.quote(ACTOR_ID, safe='')}/run-sync-get-dataset-items"
     headers = {
-        "Authorization": f"Bearer {APIFY_TOKEN}",
+        "Authorization": f"Bearer {REMOVED_PAID_SERVICE_CREDENTIAL}",
         "Content-Type": "application/json",
     }
     req = urllib.request.Request(url, data=json.dumps(input_data).encode(), headers=headers, method="POST")

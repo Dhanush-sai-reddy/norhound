@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Instagram profile connector — discovers and scrapes company Instagram profiles.
 
 Discovers Instagram profile URLs from company website HTML, scrapes profile
@@ -25,7 +34,7 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 
 UA = "NorHound/1.0 (+https://github.com/Dhanush-sai-reddy/norhound)"
-APIFY_TOKEN = os.environ.get("APIFY_TOKEN", "")
+REMOVED_PAID_SERVICE_CREDENTIAL = None
 APIFY_ACTOR_URL = "https://api.apify.com/v2/acts/apify~instagram-profile-scraper/run-sync-get-dataset-items"
 REQUEST_DELAY = 2.0
 MAX_HTML_BYTES = 5_000_000
@@ -105,7 +114,7 @@ def scrape_instagram_profiles(usernames: list[str], cache_dir: Path) -> dict[str
             APIFY_ACTOR_URL,
             data=payload,
             headers={
-                "Authorization": f"Bearer {APIFY_TOKEN}",
+                "Authorization": f"Bearer {REMOVED_PAID_SERVICE_CREDENTIAL}",
                 "Content-Type": "application/json",
             },
             method="POST",

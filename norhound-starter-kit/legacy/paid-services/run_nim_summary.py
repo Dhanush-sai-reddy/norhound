@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Decision-useful synthesis layer: grounded company summaries via NVIDIA NIM.
 
 Reads terminal envelopes (batch output) and produces per-company synthesis JSON.
@@ -171,7 +180,7 @@ def summarize_row(row: dict[str, Any], *, api_key: str, model: str, timeout: flo
     }
     if not api_key:
         outcome["synthesis_state"] = "abstained"
-        outcome["reason"] = "NVIDIA_API_KEY not found; abstains rather than guessing."
+        outcome["reason"] = "REMOVED_PAID_SERVICE_CREDENTIAL not found; abstains rather than guessing."
         return outcome
     last_error: Exception | None = None
     for attempt in range(retries):
@@ -196,7 +205,7 @@ def main() -> None:
     parser.add_argument("--envelopes", required=True, help="Terminal envelopes JSONL (batch output)")
     parser.add_argument("--output", required=True, help="Summary JSONL output")
     parser.add_argument("--report", required=True, help="Report JSON output")
-    parser.add_argument("--api-key-env", default="NVIDIA_API_KEY", help="Environment variable holding the NIM key")
+    parser.add_argument("--api-key-env", default="REMOVED_PAID_SERVICE_CREDENTIAL", help="Environment variable holding the NIM key")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="NIM model id")
     parser.add_argument("--timeout", type=float, default=90.0)
     parser.add_argument("--min-interval", type=float, default=0.6, help="Minimum seconds between NIM calls")

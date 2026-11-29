@@ -1,11 +1,20 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Google Places API (New) reviews connector.
 
 Searches each company by name, matches the returned place by website domain
 (exact-entity proof), then fetches place details (rating, reviews).
 
 Usage:
-  GOOGLE_PLACES_KEY=... uv run python scripts/run_google_places_connector.py \
+  REMOVED_PAID_SERVICE_CREDENTIAL=... uv run python scripts/run_google_places_connector.py \
     --profiles data/entry-manifest.jsonl \
     --organisations data/1000-orgs.txt \
     --output out/gplaces-reviews.jsonl \
@@ -26,7 +35,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-API_KEY = os.environ.get("GOOGLE_PLACES_KEY", "")
+API_KEY = None
 SEARCH_URL = "https://places.googleapis.com/v1/places:searchText"
 DETAILS_URL = "https://places.googleapis.com/v1/places/{place_id}"
 SEARCH_MASK = "places.id,places.displayName,places.rating,places.userRatingCount,places.websiteUri,places.formattedAddress"

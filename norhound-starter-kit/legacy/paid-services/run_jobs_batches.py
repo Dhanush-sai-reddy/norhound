@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 import json
 import subprocess
 import os
@@ -19,7 +28,7 @@ for i in range(1, 21):
     cmd = [
         'apify', 'run', 'yearly_register/norway-jobs-search-api',
         '--input', json.dumps(input_data),
-        '--token', os.environ.get('APIFY_TOKEN')
+        '--token', None
     ]
     
     print(f"Running batch {i}/20...")

@@ -47,6 +47,8 @@ from bs4 import BeautifulSoup
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "src"))
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 
 from verify_and_label_observations import _fold, _legal_name_tokens  # noqa: E402
 
@@ -157,7 +159,7 @@ def describe_site(html: str, url: str, profile: dict) -> dict:
     return {
         "title": title[:300],
         "description": description[:300],
-        "body_excerpt": text[:BODY_EXCERPT_LIMIT],
+        "body_excerpt": redact_excerpt(text, BODY_EXCERPT_LIMIT)[0],
         "parked": bool(PARKED.search((title + " " + text)[:4000])),
         "source_url": url,
     }

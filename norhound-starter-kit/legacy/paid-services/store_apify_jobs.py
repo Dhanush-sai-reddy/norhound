@@ -1,4 +1,13 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """Store Apify Norway job results in our observation pipeline format.
 
 Reads Apify dataset output from yearly_register/norway-jobs-search-api
@@ -189,7 +198,7 @@ def sha256_hex(text: str) -> str:
 def main():
     parser = argparse.ArgumentParser(description="Store Apify Norway job results in pipeline format.")
     parser.add_argument("--apify-dataset", type=Path, help="Path to Apify dataset JSONL file")
-    parser.add_argument("--apify-run-id", type=str, help="Fetch dataset from Apify run ID (requires APIFY_TOKEN env var)")
+    parser.add_argument("--apify-run-id", type=str, help="Fetch dataset from Apify run ID (requires REMOVED_PAID_SERVICE_CREDENTIAL env var)")
     parser.add_argument("--profiles", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
@@ -209,9 +218,9 @@ def main():
         # Fetch from Apify API
         try:
             import os, urllib.request
-            token = os.environ.get("APIFY_TOKEN")
+            token = None
             if not token:
-                raise SystemExit("APIFY_TOKEN env var required to fetch by run ID")
+                raise SystemExit("REMOVED_PAID_SERVICE_CREDENTIAL env var required to fetch by run ID")
             dataset_url = f"https://api.apify.com/v2/actor-runs/{args.apify_run_id}/dataset/items"
             req = urllib.request.Request(dataset_url)
             req.add_header("Authorization", f"Bearer {token}")

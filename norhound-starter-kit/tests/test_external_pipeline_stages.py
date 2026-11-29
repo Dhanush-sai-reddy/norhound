@@ -89,8 +89,20 @@ class ObservationListOrderTests(unittest.TestCase):
 
     def test_every_optional_stage_output_is_collected(self) -> None:
         source = PIPELINE.read_text(encoding="utf-8")
-        for stage in ("gleif_out", "places_out", "google_news_out", "kunngjoring_out"):
+        for stage in ("gleif_out", "google_news_out", "kunngjoring_out"):
             self.assertIn(f"observation_files.append({stage})", source)
+
+    def test_google_places_is_refused_not_collected(self) -> None:
+        """Paid keyed scrapers were quarantined on 2026-11-29.
+
+        The organiser's safety scan flagged the October submission for holding
+        API keys and calling a paid scraping service. The flag must be an
+        explicit refusal, not a silently-missing stage.
+        """
+        source = PIPELINE.read_text(encoding="utf-8")
+        self.assertNotIn("places_out", source)
+        self.assertNotIn("run_google_places_connector", source)
+        self.assertIn("--google-places is refused", source)
 
 
 class AtsStageTests(unittest.TestCase):
@@ -248,4 +260,4 @@ class NewsBodyRetentionTests(unittest.TestCase):
         extractor = (ROOT / "scripts" / "extract_company_site_news.py").read_text(encoding="utf-8")
         self.assertIn("read(200000)", extractor)
         self.assertIn("BODY_EXCERPT_LIMIT = 5000", extractor)
-        self.assertIn("body[:BODY_EXCERPT_LIMIT]", extractor)
+        self.assertIn("redact_excerpt(body, BODY_EXCERPT_LIMIT)[0]", extractor)

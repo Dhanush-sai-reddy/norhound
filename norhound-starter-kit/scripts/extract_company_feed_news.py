@@ -25,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 
 from norway_company_agent.news_datetime import publication_timestamp  # noqa: E402
 
@@ -209,7 +210,7 @@ def main() -> None:
                 "id": f"site-feed-news-{org}-{digest}",
                 "signal_type": "public_post",
                 "evidence_span": it["title"][:1200],
-                "metrics": {"published_at": it["date"], "date_source": "rss_atom", "body_excerpt": it["desc"][:2000], "feed_url": feed_used},
+                "metrics": {"published_at": it["date"], "date_source": "rss_atom", "body_excerpt": redact_excerpt(it["desc"], 2000)[0], "feed_url": feed_used},
             })
         return rows
 

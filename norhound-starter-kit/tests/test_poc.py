@@ -39,7 +39,6 @@ from scripts.normalize_google_maps_results import candidate_score  # noqa: E402
 from scripts.run_scrapy_websites import terminal_events_for_run  # noqa: E402
 from scripts.run_sentiment_model import MODEL_REVISION, normalize_generated_label  # noqa: E402
 from scripts.score_company_completeness import score_rows, summarize  # noqa: E402
-from scripts.run_nim_summary import parse_summary, summarize_row  # noqa: E402
 from scripts.extract_company_site_activity import observation as site_activity_observation  # noqa: E402
 from scripts.extract_company_site_news import observation as site_news_observation  # noqa: E402
 from scripts.build_verified_observations import build as build_verified_observations  # noqa: E402
@@ -1348,152 +1347,6 @@ class DiscoveryTests(unittest.TestCase):
                 self.assertEqual(score_search_candidate(profile, {"url": url, "title": "Example Norge AS"})["status"], "rejected")
 
 
-class FirecrawlDiscoveryTests(unittest.TestCase):
-    def test_firecrawl_429_bounded_by_max_backoff_then_gives_up(self):
-        import urllib.error
-        import scripts.run_firecrawl_discovery as module
-
-        sleeps = []
-        calls = {"count": 0}
-
-        def fake_sleep(seconds):
-            sleeps.append(seconds)
-
-        def raise_429(_request, timeout):
-            calls["count"] += 1
-            headers = {"Retry-After": "999"} if calls["count"] == 1 else {}
-            raise urllib.error.HTTPError("https://api.firecrawl.dev/v1/search", 429, "Too Many Requests", headers, None)
-
-        with patch.object(module.time, "sleep", side_effect=fake_sleep), \
-             patch("scripts.run_firecrawl_discovery.urllib.request.urlopen", raise_429):
-            results, operation = module.firecrawl_search(
-                {"name": "Example AS", "organisation_number": "999999999", "municipality": "OSLO"},
-                "key", timeout=3.0, count=5, max_retries=2, max_429_backoff=5.0,
-            )
-        self.assertEqual(results, [])
-        self.assertEqual(operation["status"], 429)
-        self.assertEqual(calls["count"], 2)
-        self.assertEqual(sleeps, [5.0])
-
-    def test_firecrawl_429_bounded_by_smaller_retry_after(self):
-        import urllib.error
-        import scripts.run_firecrawl_discovery as module
-
-        sleeps = []
-        calls = {"count": 0}
-
-        def fake_sleep(seconds):
-            sleeps.append(seconds)
-
-        def raise_429(_request, timeout):
-            calls["count"] += 1
-            headers = {"Retry-After": "2"} if calls["count"] == 1 else {}
-            raise urllib.error.HTTPError("https://api.firecrawl.dev/v1/search", 429, "Too Many Requests", headers, None)
-
-        with patch.object(module.time, "sleep", side_effect=fake_sleep), \
-             patch("scripts.run_firecrawl_discovery.urllib.request.urlopen", raise_429):
-            results, operation = module.firecrawl_search(
-                {"name": "Example AS", "organisation_number": "999999999", "municipality": "OSLO"},
-                "key", timeout=3.0, count=5, max_retries=2, max_429_backoff=30.0,
-            )
-        self.assertEqual(results, [])
-        self.assertEqual(operation["status"], 429)
-        self.assertEqual(sleeps, [2.0])
-
-    def test_incremental_output_append_and_resume_are_idempotent(self):
-        import scripts.run_firecrawl_discovery as module
-        import tempfile
-        from pathlib import Path
-
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            output = root / "discovery.jsonl"
-            module._append_jsonl(output, {"organisation_number": "100000001", "name": "One AS"})
-            module._append_jsonl(output, {"organisation_number": "100000002", "name": "Two AS"})
-            rows = module.read_jsonl(output)
-            self.assertEqual([str(row["organisation_number"]) for row in rows], ["100000001", "100000002"])
-
-            resumable = {str(row["organisation_number"]) for row in module.read_jsonl(output)}
-            pending = [{"organisation_number": "100000003", "name": "Three AS"}]
-            for row in pending:
-                if str(row["organisation_number"]) in resumable:
-                    continue
-                module._append_jsonl(output, row)
-                resumable.add(str(row["organisation_number"]))
-            self.assertEqual([str(row["organisation_number"]) for row in module.read_jsonl(output)],
-                             ["100000001", "100000002", "100000003"])
-
-            again = {str(row["organisation_number"]) for row in module.read_jsonl(output)}
-            self.assertEqual(again, resumable)
-
-    def test_discovery_handles_identity_gate_none_assessment(self):
-        import scripts.run_firecrawl_discovery as module
-
-        captured = {"fetch_calls": 0}
-
-        def fake_fetch_website(url, timeout):
-            captured["fetch_calls"] += 1
-            return {
-                "status": "not_available",
-                "source_url": url,
-                "value": {"final_url": url, "requested_url": url},
-            }, {"requests": 1, "bytes": 0, "latencies_ms": [10]}
-
-        def fake_search(profile, api_key, **kwargs):
-            return [{
-                "url": "https://example-firm.no/",
-                "title": "Example Firm AS",
-                "snippet": "Example Firm in Oslo",
-                "rank": 1,
-                "provider": "fixture",
-            }], {"latency_ms": 10, "bytes": 200, "query_sha256": "a" * 64, "status": 200}
-
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            output = root / "discovery.jsonl"
-            report = root / "report.json"
-            with patch.object(module, "fetch_website", side_effect=fake_fetch_website), \
-                 patch.object(module, "firecrawl_search", side_effect=fake_search), \
-                 patch("sys.argv", [
-                     "run_firecrawl_discovery",
-                     "--input", str(root / "input.jsonl"),
-                     "--output", str(output),
-                     "--report", str(report),
-                     "--limit", "1",
-                     "--count", "5",
-                     "--timeout", "20",
-                     "--min-interval", "0",
-                     "--api-key-env", "APIKEY",
-                 ]), \
-                 patch.dict("os.environ", {"APIKEY": "test-key"}):
-                (root / "input.jsonl").write_text(json.dumps({
-                    "organisation_number": "999999999", "name": "Example Firm AS", "municipality": "OSLO",
-                }) + "\n", encoding="utf-8")
-                module.main()
-            rows = module.read_jsonl(output)
-            self.assertEqual(len(rows), 1)
-            discovery = (rows[0].get("evidence") or {}).get("website_discovery") or {}
-            self.assertEqual(discovery["status"], "not_found")
-
-    def test_exact_name_in_title_and_host_is_only_a_crawl_candidate(self):
-        profile = {"organisation_number": "923609016", "name": "Norsk Fiskeeksport AS", "municipality": "NOTODDEN"}
-        decision = choose_search_candidate(profile, [{
-            "url": "https://norskfiskeeksport.no/",
-            "title": "Norsk Fiskeeksport AS",
-            "snippet": "Seafood exporter in Notodden",
-            "rank": 1,
-            "provider": "fixture",
-        }])
-        self.assertFalse(decision["abstained"])
-        self.assertEqual(decision["selected"]["status"], "accepted_for_crawl")
-        self.assertIn("Publication still requires", decision["policy"])
-
-    def test_ambiguous_name_match_without_host_support_abstains(self):
-        profile = {"organisation_number": "923609016", "name": "Norsk Fiskeeksport AS", "municipality": "NOTODDEN"}
-        decision = choose_search_candidate(profile, [{"url": "https://parent-group.no/", "title": "Norsk Fiskeeksport AS - portfolio", "snippet": "Group companies"}])
-        self.assertTrue(decision["abstained"])
-
-
 class SentimentTests(unittest.TestCase):
     @staticmethod
     def item(item_id, label="positive", source="https://news.example/a", **changes):
@@ -1886,45 +1739,6 @@ class VerifiedSiteSeedTests(unittest.TestCase):
             failed = subprocess.run(command, capture_output=True, text=True)
             self.assertNotEqual(failed.returncode, 0)
             self.assertIn("unknown organisations", failed.stderr)
-
-
-class NimSummaryTests(unittest.TestCase):
-    def test_parse_summary_recovers_last_json_object_from_prose(self):
-        blob = (
-            "We need to output JSON.\n"
-            "Let's craft:\n"
-            '{"company_name": "WEGGER AS", "what_it_does": "Advisory."}\n'
-            "done"
-        )
-        self.assertEqual(parse_summary(blob), {"company_name": "WEGGER AS", "what_it_does": "Advisory."})
-
-    def test_parse_summary_truncated_json_is_undetermined(self):
-        self.assertEqual(parse_summary('{"company_name": "WEGGER AS", "what_it_does": "unt'), {})
-
-    def test_parse_summary_clean_json(self):
-        self.assertEqual(parse_summary('{"company_name": "WEGGER AS"}'), {"company_name": "WEGGER AS"})
-
-    def test_summarize_row_abstains_without_api_key(self):
-        outcome = summarize_row({"profile": {"name": "WEGGER AS"}}, api_key="", model="test-model", timeout=5)
-        self.assertEqual(outcome["synthesis_state"], "abstained")
-        self.assertIn("NVIDIA_API_KEY not found", outcome["reason"])
-
-    @patch("scripts.run_nim_summary.call_nim")
-    def test_summarize_row_retries_then_fails(self, mock_call):
-        mock_call.side_effect = TimeoutError("boom")
-        outcome = summarize_row({"organisation_number": "996493660", "profile": {"name": "WEGGER AS"}},
-                                api_key="secret", model="test-model", timeout=5, retries=2)
-        self.assertEqual(mock_call.call_count, 2)
-        self.assertEqual(outcome["synthesis_state"], "failed")
-        self.assertIn("TimeoutError", outcome["reason"])
-
-    @patch("scripts.run_nim_summary.call_nim")
-    def test_summarize_row_available_after_transient_failure(self, mock_call):
-        mock_call.side_effect = [TimeoutError("boom"), '{"company_name": "WEGGER AS", "what_it_does": "Advisory."}']
-        outcome = summarize_row({"organisation_number": "996493660", "profile": {"name": "WEGGER AS"}},
-                                api_key="secret", model="test-model", timeout=5, retries=3)
-        self.assertEqual(outcome["synthesis_state"], "available")
-        self.assertEqual(outcome["summary"]["company_name"], "WEGGER AS")
 
 
 if __name__ == "__main__":

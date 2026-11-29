@@ -40,10 +40,15 @@ import hashlib
 import html
 import json
 import re
+import sys
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 
 # --------------------------------------------------------------------------- #
 # value normalisation (mirrors the forms in Builderr's v2 expected facts)
@@ -494,7 +499,7 @@ def external_claims(rows: list[dict], book: EvidenceBook) -> list[dict]:
             extraction_method=obs.get("strategy") or "unknown",
             effective_at=obs.get("effective_at"),
             publication_date=published,
-            snapshot_text=(metrics.get("body_excerpt") or obs.get("raw_item") or None),
+            snapshot_text=(redact_excerpt(metrics.get("body_excerpt") or obs.get("raw_item") or "", None)[0] or None),
         )
         strategy = obs.get("strategy") or ""
         platform = obs.get("platform") or ""

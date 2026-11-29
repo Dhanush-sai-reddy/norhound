@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
+"""QUARANTINED — paid / keyed service. Not part of the agent.
+
+The scored Signalpost run is keyless. This file is kept only as a record;
+it raises on import and reads no credential. See the README in this folder.
+"""
+raise SystemExit(
+    "Quarantined: this script used a paid or keyed service and is never part of\n"
+    "the scored run. The scored run is keyless; see legacy/paid-services/README.md."
+)
 """
 Scrape scrapers_lat/norway-companies-scraper for all 1000 companies via direct API.
-Requires APIFY_TOKEN environment variable.
+Requires REMOVED_PAID_SERVICE_CREDENTIAL environment variable.
 """
 
 import json
@@ -10,9 +19,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-APIFY_TOKEN = os.environ.get("APIFY_TOKEN")
-if not APIFY_TOKEN:
-    raise SystemExit("APIFY_TOKEN environment variable is required")
+REMOVED_PAID_SERVICE_CREDENTIAL = None
+if not REMOVED_PAID_SERVICE_CREDENTIAL:
+    raise SystemExit("REMOVED_PAID_SERVICE_CREDENTIAL environment variable is required")
 
 DATA_DIR = Path("/home/dhanushsr/Downloads/hackathons/signalpost/norhound-starter-kit/data")
 OUT_DIR = Path("/home/dhanushsr/Downloads/hackathons/signalpost/norhound-starter-kit/out")
@@ -54,7 +63,7 @@ for i, batch in enumerate(batches):
         data=json.dumps(payload).encode(),
         headers={
             "Content-Type": "application/json",
-            "Authorization": f"Bearer {APIFY_TOKEN}"
+            "Authorization": f"Bearer {REMOVED_PAID_SERVICE_CREDENTIAL}"
         },
         method="POST"
     )
