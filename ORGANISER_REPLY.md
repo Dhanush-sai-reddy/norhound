@@ -20,7 +20,7 @@ markup, and our stored evidence had copied the key.
   output path for any paid service.
 - No credential environment variable is read anywhere, and no credential-shaped
   literal is tracked anywhere. Both greps return nothing at
-  `79da8a0d972d8449da90e30c4f506e62537801c1`:
+  `52f8b51058e72f40e54125a760fd0e74b0463d66` (the current tip of `main`):
 
       git grep -n -I -E "APIFY[_]TOKEN|GOOGLE[_]PLACES[_]KEY|FIRECRAWL[_]API[_]KEY|NVIDIA[_]API[_]KEY|BRAVE[_]SEARCH[_]API[_]KEY"
       git grep -n -I -E "AIza[0-9A-Za-z_-]{30,}|apify_api_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}"
@@ -39,13 +39,16 @@ empty virtualenv, the declared install step, then your one command:
 
     git clone https://github.com/Dhanush-sai-reddy/norhound.git
     cd norhound
-    git checkout 79da8a0d972d8449da90e30c4f506e62537801c1
+    git checkout 52f8b51058e72f40e54125a760fd0e74b0463d66
     cd norhound-starter-kit
     uv sync
     bash scripts/run_official_batch.sh --batch organisations.jsonl
 
 That is exactly how I tested it: a fresh clone, an empty virtualenv, `uv sync`,
-then your one command on a 100-company batch. Result at that commit:
+then your one command. On a 100-company batch at
+`79da8a0d972d8449da90e30c4f506e62537801c1` (the tip at the time of that run —
+the only commit since is `52f8b510`, which adds the keyless markers and the
+documentation and changes no pipeline behaviour):
 
 | | |
 |---|---|
