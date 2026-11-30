@@ -26,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
+from norway_company_agent.redaction import redact_excerpt  # noqa: E402
 from norway_company_agent.website import (  # noqa: E402
     SAFE_OPENER,
     USER_AGENT,
@@ -617,7 +618,9 @@ def process(profile: dict) -> list[dict]:
             # the role cannot be attributed to this legal entity.
             continue
         posted = j.get("posted")
-        description = str(j.get("description") or "")
+        # Page text is never stored raw: a credential-shaped string in a role
+        # description is redacted before it reaches the corpus.
+        description, redactions = redact_excerpt(str(j.get("description") or ""), 2000)
         digest = hashlib.sha256(
             f"{org}|{j.get('url') or j['title']}|{posted}|{description}".encode()
         ).hexdigest()[:16]
@@ -625,7 +628,7 @@ def process(profile: dict) -> list[dict]:
             "title": j["title"],
             "job_title": j["title"],
             "application_url": j.get("url"),
-            "description": description[:2000],
+            "description": description,
         }
         if posted:
             # A real publication date, or nothing: the crawl date is not one.
@@ -651,9 +654,9 @@ def process(profile: dict) -> list[dict]:
             "id": f"ats-job-{org}-{ats}-{digest}",
             "signal_type": "job_posting",
             "signal": signal,
-            "evidence_span": (j["title"] + "\n" + description)[:1200],
+            "evidence_span": redact_excerpt((j["title"] + "\n" + description)[:1200])[0],
             "metrics": {"ats": ats, "posted": posted, "role_card": True,
-                        "feed_company": j.get("feed_company")},
+                        "feed_company": j.get("feed_company"), "redactions": redactions},
         })
     return rows
 

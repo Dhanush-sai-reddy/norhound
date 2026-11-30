@@ -13,6 +13,7 @@ the crawl.
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -109,6 +110,37 @@ class ConnectorProofTests(unittest.TestCase):
         profile = _profile()
         profile["evidence"]["website"]["value"]["pages"][0]["content_sha256"] = "c" * 64
         self.assertEqual(self._run(profile), [])
+
+    def test_page_text_is_redacted_before_it_is_stored(self) -> None:
+        """A role description can carry a credential-looking string; it must not be stored."""
+        secret = "AIza" + "A" * 35
+        connector = ats
+        original_fetch = connector.fetch_page
+        original_json = connector.teamtailor_json_jobs
+        original_html = connector.teamtailor_jobs
+        try:
+            connector.fetch_page = lambda url, *a, **k: (
+                ATS_HTML if "karriere" in url else "<html></html>",
+                DIGEST,
+                url,
+            )
+            connector.teamtailor_json_jobs = lambda slug: [{
+                "title": "Senior konsulent",
+                "url": "https://x.teamtailor.com/jobs/42",
+                "posted": "2026-11-20",
+                "feed_company": "Nordic Example",
+                "description": f"Sign in with {secret}",
+            }]
+            connector.teamtailor_jobs = lambda slug: []
+            rows = connector.process(_profile())
+        finally:
+            connector.fetch_page = original_fetch
+            connector.teamtailor_json_jobs = original_json
+            connector.teamtailor_jobs = original_html
+        self.assertTrue(rows)
+        stored = json.dumps(rows[0], ensure_ascii=False)
+        self.assertNotIn(secret, stored)
+        self.assertIn("[redacted:", stored)
 
 
 if __name__ == "__main__":
