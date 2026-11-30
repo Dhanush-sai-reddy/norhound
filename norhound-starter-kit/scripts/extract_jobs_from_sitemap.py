@@ -110,8 +110,14 @@ def date_from_page_body(html: str | bytes) -> str | None:
     return dates[-1] if dates else None
 
 
+def sanitize_line_separators(text: str) -> str:
+    """Escape U+2028/U+2029 so `splitlines()` cannot split a JSON string."""
+    return text.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+
+
 def read_jsonl(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    text = sanitize_line_separators(path.read_text(encoding="utf-8"))
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def write_jsonl(path: Path, rows: list[dict]) -> None:
@@ -276,10 +282,7 @@ def main() -> None:
 
     # Load sitemap pages with job-like URLs
     sitemap_by_org: dict[str, list[dict]] = {}
-    for line in Path(args.sitemap_obs).read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        obs = json.loads(line)
+    for obs in read_jsonl(Path(args.sitemap_obs)):
         if obs.get("signal_type") != "sitemap_page":
             continue
         page_url = obs.get("metrics", {}).get("page_url", "")

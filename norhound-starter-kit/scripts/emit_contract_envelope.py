@@ -694,7 +694,10 @@ def read_jsonl(path: str | None) -> list[dict]:
     if not path:
         return []
     rows = []
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
+    # U+2028/U+2029 inside a stored excerpt would split a JSON string in two;
+    # the sanitiser is the one the rest of the tree uses.
+    text = Path(path).read_text(encoding="utf-8").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    for line in text.splitlines():
         line = line.strip()
         if not line:
             continue

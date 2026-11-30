@@ -389,7 +389,10 @@ def main() -> None:
 
     sitemap_by_org: dict[str, list[dict]] = {}
     if args.sitemap and Path(args.sitemap).exists():
-        for line in Path(args.sitemap).read_text(encoding="utf-8").splitlines():
+        # U+2028/U+2029 inside a stored excerpt would split a JSON string in
+        # two; escape them before splitting the file into lines.
+        sitemap_text = Path(args.sitemap).read_text(encoding="utf-8").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+        for line in sitemap_text.splitlines():
             if not line.strip():
                 continue
             row = json.loads(line)
