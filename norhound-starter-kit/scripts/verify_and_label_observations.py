@@ -335,6 +335,102 @@ def _wikidata_proof_consistent(obs: dict, profile: dict) -> bool:
     return bool(str(obs.get("content_sha256") or "").strip())
 
 
+# A job board (an applicant-tracking-system tenant) is reached only through a
+# link published on the company's own exact-identity site. The link page is
+# part of the frozen profile, so the basis is re-derivable: the stored page's
+# digest must equal the digest the connector recorded for the page it read, and
+# the board must live on a known ATS host. Anything else stays rejected.
+LINKED_FROM_VERIFIED_SITE_PROOF_TYPE = "linked_from_verified_site"
+ATS_PROVIDER_HOSTS = (
+    "myworkdayjobs.com",
+    "lever.co",
+    "greenhouse.io",
+    "smartrecruiters.com",
+    "teamtailor.com",
+    "recruitee.com",
+    "easycruit.com",
+    "easycruit.io",
+    "workable.com",
+    "webcruiter.com",
+    "jobylon.com",
+    "reachmee.com",
+    "hr-manager.net",
+    "recman.no",
+    "jobbnorge.no",
+)
+
+
+def _normalised_page_url(url: str) -> str:
+    """A page URL reduced to host + path so a stored page can be found again."""
+    parsed = urlparse(str(url or "").strip())
+    host = (parsed.hostname or "").casefold().removeprefix("www.")
+    path = (parsed.path or "/").rstrip("/") or "/"
+    return f"{host}{path}"
+
+
+def _is_ats_host(url: str) -> bool:
+    """True when the URL lives on a known applicant-tracking-system host."""
+    host = (urlparse(str(url or "").strip()).hostname or "").casefold()
+    if not host:
+        return False
+    return any(host == suffix or host.endswith("." + suffix) for suffix in ATS_PROVIDER_HOSTS)
+
+
+def _has_linked_site_proof(obs: dict) -> bool:
+    return any(
+        isinstance(proof, dict)
+        and str(proof.get("type") or "") == LINKED_FROM_VERIFIED_SITE_PROOF_TYPE
+        for proof in (obs.get("identity_proof") or [])
+    )
+
+
+def _linked_site_proof_consistent(obs: dict, profile: dict) -> bool:
+    """True when the frozen profile proves that this company's site links to the board.
+
+    * the company website evidence is available and its identity gate publishes,
+    * the proof's company site and link page both live on this profile's
+      registered domain,
+    * the link page is a stored page of this profile,
+    * the stored page's digest equals the digest the connector recorded for the
+      page it read, so the link was read from the very same bytes, and
+    * the observation's source host is a known applicant-tracking-system host.
+    """
+    proof = None
+    for candidate in obs.get("identity_proof") or []:
+        if isinstance(candidate, dict) and str(candidate.get("type") or "") == LINKED_FROM_VERIFIED_SITE_PROOF_TYPE:
+            proof = candidate
+            break
+    if not proof:
+        return False
+    website = (profile.get("evidence") or {}).get("website") or {}
+    if website.get("status") != "available":
+        return False
+    value = website.get("value") or {}
+    if not _identity_gate(website).get("publishable"):
+        return False
+    site_url = website.get("source_url") or value.get("final_url") or ""
+    company_site = str(proof.get("company_site") or "")
+    link_page = str(proof.get("ats_link_page") or "")
+    if not site_url or not company_site or not link_page:
+        return False
+    domain = registered_domain(site_url)
+    if not domain:
+        return False
+    if registered_domain(company_site) != domain or registered_domain(link_page) != domain:
+        return False
+    pages = {
+        _normalised_page_url(str(page.get("url") or "")): page
+        for page in (value.get("pages") or [])
+    }
+    stored = pages.get(_normalised_page_url(link_page))
+    if not stored:
+        return False
+    stored_digest = str(stored.get("content_sha256") or "")
+    if not stored_digest or stored_digest != str(proof.get("ats_link_page_sha256") or ""):
+        return False
+    return _is_ats_host(obs.get("source_url") or "")
+
+
 def verify(obs: dict, profile: dict, domain_index: dict[str, str] | None = None) -> dict:
     checks = {}
     checks["organisation_match"] = str(obs.get("organisation_number")) == str(profile.get("organisation_number"))
@@ -353,6 +449,14 @@ def verify(obs: dict, profile: dict, domain_index: dict[str, str] | None = None)
     checks["wikidata_identity_proof"] = identity_proof_kind == "wikidata"
     checks["gleif_identity_proof"] = identity_proof_kind == "gleif"
     checks["probed_site_identity_proof"] = identity_proof_kind == "probed_site"
+    # A board reached from the company's own site is trusted only when the
+    # frozen profile stores the link page and the recorded digest matches it.
+    checks["linked_site_identity_proof"] = _has_linked_site_proof(obs)
+    checks["linked_site_proof_consistent"] = (
+        _linked_site_proof_consistent(obs, profile)
+        if checks["linked_site_identity_proof"]
+        else True
+    )
     # A GLEIF LEI proof is only decisive when its validatedAs value names this
     # organisation and the LEI record body was hashed.
     checks["gleif_proof_consistent"] = (
@@ -419,6 +523,14 @@ def verify(obs: dict, profile: dict, domain_index: dict[str, str] | None = None)
                     pass
                 break
     gleif_row = checks.get("gleif_identity_proof", False)
+    # A third-party board reached from the company's own site is trusted when
+    # the frozen profile proves the link (stored link page, matching digest,
+    # known ATS host). It is not a generic API proof, so it does not unlock
+    # rows that do not derive their identity from the company website.
+    linked_site_row = bool(
+        checks.get("linked_site_identity_proof", False)
+        and checks.get("linked_site_proof_consistent", False)
+    )
     trusted_api_row = bool(
         official_api_row
         or (wikidata_row and checks["wikidata_proof_consistent"])
@@ -437,7 +549,12 @@ def verify(obs: dict, profile: dict, domain_index: dict[str, str] | None = None)
         checks["organisation_match"]
         and evidence_backed
         and (checks["gate_publishable"] or trusted_api_row or checks.get("directory_identity_proof", False))
-        and (checks["source_domain_matches"] or checks.get("directory_identity_proof", False) or trusted_api_row)
+        and (
+            checks["source_domain_matches"]
+            or checks.get("directory_identity_proof", False)
+            or trusted_api_row
+            or linked_site_row
+        )
         and checks["identity_proof_present"]
     )
     if obs.get("signal_type") == "profile_handle":

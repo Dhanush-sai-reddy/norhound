@@ -186,8 +186,15 @@ def observation_for(org: str, record: dict) -> dict:
     return {
         "id": oid,
         "organisation_number": org,
-        "signal_type": "legal_entity_identifier",
-        "platform": "gleif",
+        # A GLEIF registration is a legal-entity identifier published by the
+        # official GLEIF API: a company profile in a legal-entity directory.
+        # The previous names ("legal_entity_identifier", "gleif") are not in
+        # PLATFORMS/SIGNAL_TYPES, so every GLEIF row failed
+        # `validate_observation` with ['unsupported platform', 'unsupported
+        # signal_type'] (13 rows on the shipped corpus) and could never be
+        # published. The identity proof below is unchanged and decisive.
+        "signal_type": "company_profile",
+        "platform": "company_directory",
         "source_url": f"https://search.gleif.org/#/record/{lei}",
         "retrieved_at": retrieved_at,
         "content_sha256": digest,

@@ -43,6 +43,7 @@ sys.path.insert(0, str(ROOT))
 from scripts import run_ats_jobs_connector as ats  # noqa: E402
 
 ORG = "937901925"
+DIGEST = "e" * 64
 
 
 def _profile(name: str = "BIG BITE AS", status: str = "exact") -> dict:
@@ -55,7 +56,11 @@ def _profile(name: str = "BIG BITE AS", status: str = "exact") -> dict:
                 "source_url": "https://bigbite.no/",
                 "value": {
                     "final_url": "https://bigbite.no/",
+                    # the frozen digest of the homepage: the board link is read
+                    # from this page, so the connector can prove the link
+                    "content_sha256": DIGEST,
                     "identity_assessment": {"status": status, "score": 0.95},
+                    "pages": [],
                 },
             }
         },
@@ -160,16 +165,16 @@ class CompanyNameGuardTests(unittest.TestCase):
 
 class ProcessTests(unittest.TestCase):
     def _run(self, html: str, profile: dict, feed: str, jobs: list[dict]) -> list[dict]:
-        original_fetch = ats.fetch_html
+        original_fetch = ats.fetch_page
         original_feed = getattr(ats, feed)
         original_robots = ats._robots_allowed
         try:
-            ats.fetch_html = lambda url, *a, **k: html
+            ats.fetch_page = lambda url, *a, **k: (html, DIGEST, url)
             ats._robots_allowed = lambda url, timeout: True
             setattr(ats, feed, lambda *a, **k: jobs)
             return ats.process(profile)
         finally:
-            ats.fetch_html = original_fetch
+            ats.fetch_page = original_fetch
             setattr(ats, feed, original_feed)
             ats._robots_allowed = original_robots
 

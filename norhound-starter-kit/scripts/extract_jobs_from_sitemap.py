@@ -219,7 +219,15 @@ def extract_jobs_from_page(profile: dict, page_url: str, html: str, raw: bytes, 
             "id": "company-site-job-" + hashlib.sha256(f"{org}|{url}".encode()).hexdigest()[:24],
             "organisation_number": org,
             "platform": "company_site",
-            "signal_type": "job_posting",
+            # A link on a careers page is not a role card. The challenge asks
+            # for a real role card, a job-feed item or an apply action before a
+            # hiring fact is published; this row only proves that the company
+            # publishes a careers section, so it is published as a careers
+            # page. `jobs_feed_discovery` is deliberately absent from
+            # `ROLE_TRUSTED_STRATEGIES`, and a `job_posting` row here could
+            # reach the role-claim branch of the envelope emitter.
+            "signal_type": "careers_page",
+            "signal": {"careers_url": page_url},
             "source_url": url,
             "retrieved_at": retrieved_at,
             "observed_at": observed_at,
@@ -233,7 +241,7 @@ def extract_jobs_from_page(profile: dict, page_url: str, html: str, raw: bytes, 
             "metrics": {
                 "anchor_text": posting["anchor"][:200],
                 "career_page_url": page_url,
-                "interpretation": "Job posting link discovered on verified company career page (via sitemap); not a confirmed application.",
+                "interpretation": "Job link discovered on verified company career page (via sitemap); published as a careers-page signal, not as an open role.",
             },
             "strategy": "jobs_feed_discovery",
         })

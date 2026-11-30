@@ -26,7 +26,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT))
 
-from norway_company_agent.website import USER_AGENT, _robots_allowed, assert_public_url  # noqa: E402
+from norway_company_agent.website import (  # noqa: E402
+    SAFE_OPENER,
+    USER_AGENT,
+    _robots_allowed,
+    assert_public_url,
+)
 from scripts.extract_registry_proved_site_observations import legal_name_tokens  # noqa: E402
 
 CAREER_PATHS = ("/careers", "/karriere", "/job", "/jobb", "/jobs", "/ledige-stillinger", "/om-oss/jobb-hos-oss/", "/about/careers")
@@ -92,6 +97,56 @@ def fetch_html(url: str) -> str | None:
         return None
     raw = http(url, max_bytes=500_000)
     return raw.decode("utf-8", "replace") if raw else None
+
+
+# The link page must be frozen evidence of the profile, so the connector reads
+# it exactly the way the website crawl did: same user agent, same Accept
+# header, same byte limit. The digest of the bytes read here is what the
+# verifier compares with the digest stored in the profile.
+LINK_PAGE_MAX_BYTES = 2_000_000
+
+
+def fetch_page(url: str) -> tuple[str | None, str | None, str | None]:
+    """(html, sha256 of the bytes read, final url) for one company-site page."""
+    if not _robots_allowed(url, 8.0):
+        return None, None, None
+    try:
+        request = urllib.request.Request(
+            url,
+            headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml"},
+        )
+        with SAFE_OPENER.open(request, timeout=12) as response:
+            raw = response.read(LINK_PAGE_MAX_BYTES + 1)
+            final_url = response.geturl()
+    except Exception:
+        return None, None, None
+    if len(raw) > LINK_PAGE_MAX_BYTES:
+        return None, None, None
+    return raw.decode("utf-8", "replace"), hashlib.sha256(raw).hexdigest(), final_url
+
+
+def _page_key(url: str) -> str:
+    """A page URL reduced to host + path, so a stored page can be found again."""
+    parsed = urllib.parse.urlparse(str(url or "").strip())
+    host = (parsed.hostname or "").casefold().removeprefix("www.")
+    path = (parsed.path or "/").rstrip("/") or "/"
+    return f"{host}{path}"
+
+
+def stored_page_digests(profile: dict) -> dict[str, str]:
+    """host+path -> stored body digest, for the homepage and every stored page."""
+    value = ((profile.get("evidence") or {}).get("website") or {}).get("value") or {}
+    digests: dict[str, str] = {}
+    home_url = value.get("final_url") or value.get("requested_url") or ""
+    home_digest = str(value.get("content_sha256") or "")
+    if home_url and home_digest:
+        digests[_page_key(home_url)] = home_digest
+    for page in value.get("pages") or []:
+        url = str(page.get("url") or "")
+        digest = str(page.get("content_sha256") or "")
+        if url and digest:
+            digests[_page_key(url)] = digest
+    return digests
 
 
 CAREERS_LINK_RE = re.compile(
@@ -480,24 +535,40 @@ def process(profile: dict) -> list[dict]:
     if not site:
         return []
     base = "{0.scheme}://{0.netloc}".format(urllib.parse.urlparse(site))
-    home_html = fetch_html(site)
-    pages: list[tuple[str, str | None]] = []
+    home_html, home_digest, home_final = fetch_page(site)
+    pages: list[tuple[str, str | None, str | None, str | None]] = []
     if home_html:
-        pages.append((site, home_html))
-        pages.extend((link, None) for link in collect_careers_page_links(home_html, site))
-    pages.extend((base + p, None) for p in CAREER_PATHS)
+        pages.append((site, home_html, home_digest, home_final))
+        pages.extend((link, None, None, None) for link in collect_careers_page_links(home_html, site))
+    pages.extend((base + p, None, None, None) for p in CAREER_PATHS)
+    stored_digests = stored_page_digests(profile)
     match = None
     ats_page = None
-    for page, cached in pages:
-        html = cached if cached is not None else fetch_html(page)
+    ats_page_digest = None
+    ats_page_final = None
+    for page, cached, cached_digest, cached_final in pages:
+        if cached is not None:
+            html, digest, final_url = cached, cached_digest, cached_final
+        else:
+            html, digest, final_url = fetch_page(page)
         if not html:
             continue
         m = find_ats(html)
         if m:
             match = m
             ats_page = page
+            ats_page_digest = digest
+            ats_page_final = final_url or page
             break
     if not match:
+        return []
+    # The board is only publishable when the link page is frozen evidence of
+    # this profile and the bytes read here are the bytes the crawl stored: the
+    # verifier re-derives the link from that stored page, and a page that
+    # changed after the crawl proves nothing.
+    link_key = _page_key(ats_page_final)
+    stored_digest = stored_digests.get(link_key)
+    if not stored_digest or not ats_page_digest or stored_digest != ats_page_digest:
         return []
     gd = match.groupdict()
     try:
@@ -566,7 +637,13 @@ def process(profile: dict) -> list[dict]:
             "retrieved_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "content_sha256": hashlib.sha256((j["title"] + str(posted) + description).encode()).hexdigest(),
             "exact_entity": True,
-            "identity_proof": [{"type": "linked_from_verified_site", "ats": ats, "ats_link_page": ats_page, "company_site": site}],
+            "identity_proof": [{
+                "type": "linked_from_verified_site",
+                "ats": ats,
+                "ats_link_page": ats_page_final,
+                "ats_link_page_sha256": ats_page_digest,
+                "company_site": site,
+            }],
             "acquisition_mode": "permitted_public_page",
             "rights_status": "approved",
             "source_class": "job_board",

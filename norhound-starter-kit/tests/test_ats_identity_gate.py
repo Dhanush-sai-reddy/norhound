@@ -52,37 +52,37 @@ def _profile(status: str) -> dict:
 class IdentityGateTests(unittest.TestCase):
     def test_a_related_or_uncertain_site_yields_no_rows(self) -> None:
         """A group/affiliate site is not proof that the postings are the entity's."""
-        original_fetch = ats.fetch_html
+        original_fetch = ats.fetch_page
         original_process = ats.process
         try:
             # Even if the crawl finds a perfect ATS feed, the identity gate wins.
-            ats.fetch_html = lambda url, *a, **k: "<html><a href='https://x.teamtailor.com/jobs'>jobs</a></html>"
+            ats.fetch_page = lambda url, *a, **k: ("<html><a href='https://x.teamtailor.com/jobs'>jobs</a></html>", "a" * 64, url)
             rows = ats.process(_profile("related_or_uncertain"))
         finally:
-            ats.fetch_html = original_fetch
+            ats.fetch_page = original_fetch
             ats.process = original_process
         self.assertEqual(rows, [])
 
     def test_an_exact_site_is_allowed_through_the_gate(self) -> None:
-        original_fetch = ats.fetch_html
+        original_fetch = ats.fetch_page
         try:
-            ats.fetch_html = lambda url, *a, **k: "<html><a href='https://x.teamtailor.com/jobs'>jobs</a></html>"
+            ats.fetch_page = lambda url, *a, **k: ("<html><a href='https://x.teamtailor.com/jobs'>jobs</a></html>", "a" * 64, url)
             # The feed itself is empty in this test, so we only assert the gate
             # did not short-circuit before the crawl.
             rows = ats.process(_profile("exact"))
         finally:
-            ats.fetch_html = original_fetch
+            ats.fetch_page = original_fetch
         self.assertIsInstance(rows, list)
 
     def test_the_gate_rejects_every_non_exact_status(self) -> None:
         for status in ("related_or_uncertain", "review", "unverified", "", None):
             profile = _profile(status)
-            original_fetch = ats.fetch_html
+            original_fetch = ats.fetch_page
             try:
-                ats.fetch_html = lambda url, *a, **k: "<html><a href='https://x.teamtailor.com/jobs'>jobs</a></html>"
+                ats.fetch_page = lambda url, *a, **k: ("<html><a href='https://x.teamtailor.com/jobs'>jobs</a></html>", "a" * 64, url)
                 rows = ats.process(profile)
             finally:
-                ats.fetch_html = original_fetch
+                ats.fetch_page = original_fetch
             self.assertEqual(rows, [], f"status {status!r} must not publish ATS rows")
 
 
