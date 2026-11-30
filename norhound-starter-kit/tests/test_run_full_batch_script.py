@@ -201,6 +201,21 @@ class FullBatchScriptTests(unittest.TestCase):
         """The per-family report is part of the shipped package."""
         self.assertIn("measure_family_recall.py", _script_text())
 
+    def test_the_official_inputs_are_fetched_through_the_verified_fetcher(self) -> None:
+        """A download that dies mid-transfer must not become the official input.
+
+        `curl -o <cache path>` writes straight into the cache, so a dropped
+        connection leaves a truncated archive there, and the `-s` (non-empty)
+        reuse check then accepts that archive as the official one. The run must
+        go through the fetcher, which validates the archive and only then moves
+        it into the cache.
+        """
+        code = "\n".join(
+            line for line in _script_text().splitlines() if not line.lstrip().startswith("#")
+        )
+        self.assertIn("fetch_frozen_inputs.py", code)
+        self.assertNotIn("curl", code, "the run must not write a download straight into the cache")
+
 
 if __name__ == "__main__":
     unittest.main()

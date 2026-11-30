@@ -71,14 +71,14 @@ py() { run "${PY[@]}" "$@"; }
 pys() { "${PY[@]}" "$@"; }
 
 say "0. official inputs (keyless public downloads)"
-if [[ ! -s "$UNIVERSE" ]]; then
-  run curl -sSL --retry 3 -o "$UNIVERSE" \
-    'https://builderr.ai/signalpost-company-universe-2025.jsonl.gz'
-fi
-if [[ ! -s "$BRREG_JSON" ]]; then
-  run curl -sSL --retry 3 -o "$BRREG_JSON" \
-    'https://data.brreg.no/enhetsregisteret/api/enheter/lastned'
-fi
+# The fetcher downloads to a temporary file, validates the archive and only
+# then moves it into the cache. A download that dies mid-transfer must not
+# become the official input, and the company universe is pinned to the
+# content hash the submission was built against.
+py scripts/fetch_frozen_inputs.py \
+  --universe "$UNIVERSE" \
+  --brreg "$BRREG_JSON" \
+  --report "$OUT/frozen-inputs-report.json"
 
 say "1. sole-declarer domain index (register domains claimed by exactly one org)"
 if [[ ! -s "$DOMAIN_INDEX" ]]; then
