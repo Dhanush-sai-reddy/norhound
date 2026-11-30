@@ -93,8 +93,22 @@ def http(url: str, *, data: bytes | None = None, timeout: float = 12.0, max_byte
         return None
 
 
+def _robots_ok(url: str, timeout: float = 8.0) -> bool:
+    """False when the URL cannot be fetched at all.
+
+    `assert_public_url` raises `ValueError("Hostname did not resolve")` for a
+    domain whose DNS record has gone. A dead domain is a company with no ATS
+    evidence, not a reason to stop the stage: one such company used to kill
+    the whole 1,000-company run.
+    """
+    try:
+        return _robots_allowed(url, timeout)
+    except ValueError:
+        return False
+
+
 def fetch_html(url: str) -> str | None:
-    if not _robots_allowed(url, 8.0):
+    if not _robots_ok(url):
         return None
     raw = http(url, max_bytes=500_000)
     return raw.decode("utf-8", "replace") if raw else None
@@ -109,7 +123,7 @@ LINK_PAGE_MAX_BYTES = 2_000_000
 
 def fetch_page(url: str) -> tuple[str | None, str | None, str | None]:
     """(html, sha256 of the bytes read, final url) for one company-site page."""
-    if not _robots_allowed(url, 8.0):
+    if not _robots_ok(url):
         return None, None, None
     try:
         request = urllib.request.Request(
@@ -479,7 +493,7 @@ def _feed_bytes(url: str, *, max_bytes: int = 1_500_000) -> str | None:
         assert_public_url(url)
     except ValueError:
         return None
-    if not _robots_allowed(url, 8.0):
+    if not _robots_ok(url):
         return None
     raw = http(url, max_bytes=max_bytes)
     return raw.decode("utf-8", "replace") if raw else None
