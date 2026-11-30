@@ -118,9 +118,9 @@ third-party Google Maps key scraped from a company page, so a static scan of
 any later commit would have matched the same pattern.
 
 **What was done about it (29 Nov 2026, on `main`):**
-1. Every paid or keyed connector was **deleted**, not merely disabled: the 17
-   scripts and 2 shell drivers that read a credential, the paid-derived data
-   files, the keyed search connector, the paid maps normaliser and the
+1. Every paid or keyed connector was **deleted**, not merely disabled: 20
+   Python scripts and 2 shell drivers that read a credential, the paid-derived
+   data files, the keyed search connector, the paid maps normaliser and the
    model-summary script are all gone from the tree. There is no `legacy/`
    folder any more.
 2. The pipeline no longer has a flag, a stage or an output path for any paid
@@ -133,7 +133,30 @@ any later commit would have matched the same pattern.
 4. No credential-shaped literal and no credential environment-variable name is
    tracked anywhere — not even inside the redaction module or its tests, which
    assemble the shapes at runtime. `.gitignore` blocks `.env`.
-5. 620 tests pass, 8 skipped.
+5. 620 tests pass, 8 skipped (29 Nov) → 665 pass, 8 skipped (30 Nov).
+
+**Keyless is now marked explicitly everywhere (30 Nov 2026).** "Keyless" is
+the primary condition of the entry, so it is stated on every surface a reviewer
+touches, not merely implied by the code:
+
+- `KEYLESS.md` at the repository root — the rule, both greps, the permitted and
+  excluded sources, the measured proof and the published universe hashes;
+- both READMEs;
+- both run scripts (`scripts/run_official_batch.sh`, `scripts/run_full_batch.sh`)
+  print the marker while they run;
+- the run report carries `"keyless": true` and `"credentials_required": false`;
+- every terminal envelope carries `"keyless": true`;
+- every page of the static viewer carries the footer marker;
+- `norhound-starter-kit/docs/external-connectors.md` is the current keyless
+  connector inventory (the paid Brave/Tavily/Serper path is gone from it);
+- `norhound-starter-kit/tests/test_keyless_marking.py` pins all of the above and
+  re-runs both greps over the tree on every test run.
+
+**The documented env-var grep is self-excluding.** It is printed as
+`APIFY[_]TOKEN|…` (bracket form): it still matches a real variable name in
+code, but does not match the command line that documents it, so the grep stays
+empty in the file that documents it. The plain literal spelling must never be
+written into a tracked file — the guard test fails if it is.
 
 **Clean-machine proof (29 Nov 2026).** A fresh `git clone --depth 1 --branch
 main`, an empty `uv sync`, and the one command `bash
@@ -146,6 +169,24 @@ fixed this way: the report stage crashed counting claims on the bare-number
 batch file, and the scripts hard-coded `uv` (they now prefer the project
 `.venv`, then `uv run`, then `python3`).
 
+**Clean-machine proof, 100 companies (30 Nov 2026, commit
+`79da8a0d972d8449da90e30c4f506e62537801c1`).** A fresh `git clone --depth 1
+--branch main`, an empty `uv sync`, and `bash scripts/run_official_batch.sh
+--batch batch100.jsonl --workers 8` exited **0**: 100 inputs → 100 terminal
+envelopes (all `state: complete`, org numbers matching the input exactly),
+11,350 claims / 4,345 evidence records / 4,003 observations, identity precision
+1.0, 0 wrong-company publications, 0 unsupported publications,
+`third_party_cost_usd: 0`, 1,919 measured requests, runtime 44.2 min. Both
+frozen inputs were downloaded and verified (the company universe matched the
+published SHA-256). Log: `/tmp/opencode/verify100v4/run.log`; report:
+`/tmp/opencode/verify100v4/repo/norhound-starter-kit/out/run-verify100v4/official-run-report.json`.
+
+**Targeted 1,000-company re-run (30 Nov 2026, `norhound-starter-kit/out/rerun-v3/`).**
+The four run-blocking fixes raised the corpus: sitemap job extraction produced
+157 rows (was 0), 40,157 observations merged and published, entity precision
+1.0, 0 wrong-company publications, six-field recall proxy **22.5083**, and the
+family recall moved hiring from 49/84 to **56/84** companies.
+
 **Rules that follow from this:**
 - Never add a keyed or paid connector, even behind an opt-in flag. This entry
   is free and keyless end to end; if a source needs a credential, it is out.
@@ -155,6 +196,61 @@ batch file, and the scripts hard-coded `uv` (they now prefer the project
   `git grep -n -I -E "AIza[0-9A-Za-z_-]{30,}|apify_api_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}"`
   — it must return nothing. It does, on every commit since 29 Nov 2026.
 - Do not email the organiser without explicit permission from Dhanush.
+
+---
+
+## 🔧 30 NOV 2026 — the defects a clean-clone run exposed
+
+Four real defects were found by running the entry the way the challenge page
+says it is run ("clone your own repository into a new folder at the pinned
+commit, make an empty virtual environment, run only your declared install
+step, then your run command"). All four are fixed and committed on `main`.
+
+1. **The frozen official inputs were downloaded unsafely** (`d195235b`).
+   `curl -o <cache path>` wrote straight into the cache, so a dropped
+   connection left a truncated archive there, and the `-s` (non-empty) reuse
+   check then accepted that archive as the official one. The first clean-clone
+   attempt died with `curl: (56) … unexpected eof while reading` and left a
+   205 MB archive where the real file is 211 MB.
+   `scripts/fetch_frozen_inputs.py` now downloads to a temporary file, checks
+   the gzip stream decompresses to the end, and only then moves the file into
+   the cache; a corrupt cached file is replaced instead of reused. The company
+   universe is pinned to the SHA-256 of its **decompressed** content
+   (`b82d6a3e7231d1759a958c282bc4366b80ec2fab8095053d8ed7fa9cd01bc838`,
+   411,160 organisations) — of the content, not of the compressed bytes,
+   because re-gzipping the same data changes the bytes but not the data. The
+   register snapshot is a rolling live download with no published hash, so it
+   is checked for integrity only. The fetcher uses `urllib`, so the run's own
+   request counter now sees the two official downloads too.
+2. **A dead company domain killed the ATS stage** (`79da8a0d`).
+   `assert_public_url` raises `ValueError("Hostname did not resolve")` for a
+   domain whose DNS record has gone. `fetch_page` called the robots check
+   outside its error handling, so the exception escaped the worker and killed
+   the whole stage: the 1,000-company re-run died on the first company whose
+   domain had gone, and every other company lost its job rows with it. An
+   unresolvable URL is now simply "not fetchable".
+3. **A page excerpt containing U+2028 split a JSONL row** (`9a15dbfa`).
+   `str.splitlines()` splits on U+2028/U+2029, so three readers crashed or
+   silently dropped rows (the envelope emitter skipped the broken line without
+   a word). The shipped 1,000-company corpus contains four such characters.
+   The three readers that take an observation corpus now escape the
+   separators before splitting, the way the rest of the tree already does.
+4. **Three correctness fixes** (`c8288c6a`, `4c1eebfa`).
+   - GLEIF rows used `platform: gleif` / `signal_type:
+     legal_entity_identifier`, which `validate_observation` rejects, so all 13
+     shipped GLEIF rows could never be published. They are now
+     `company_profile` rows on the `company_directory` platform; the identity
+     proof (GLEIF `validatedAs` = organisation number) is unchanged.
+   - A job link found on a careers page was published as a role card. A link is
+     not a role card, so it is now a `careers_page` row.
+   - The verifier could not re-derive the ATS identity proof, so 25 correct
+     role cards were quarantined. It now re-derives it: the company's own
+     exact site, the link page stored in the frozen profile, the stored digest
+     equal to the digest the connector read, and a known ATS host.
+   - The ATS connector now redacts page text through
+     `norway_company_agent.redaction` before storing it.
+
+Test count: **653 pass, 8 skipped** (was 620 on 29 Nov).
 
 ---
 

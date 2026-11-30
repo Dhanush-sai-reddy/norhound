@@ -123,13 +123,21 @@ That is the whole keyless landscape for ratings. There is no fifth option: the
 aggregators that hold Norwegian ratings either block non-browser clients or
 require a key.
 
-## 4. The one lever that works, and what it costs
+## 4. The lever that worked, and why it is closed
 
-`scripts/run_google_places_connector.py` is already written, already wired to
-a paid Google Places API key. It proves identity
-by **website domain match** (`google_places_website_domain_match`), which is the
-strongest non-registry proof we have — restrict it to domain match only and drop
-the fuzzy name+address fallback to keep precision at 1.0.
+> [!IMPORTANT]
+> **Superseded 29 Nov 2026.** The Google Places connector
+> (`scripts/run_google_places_connector.py`) and its normaliser
+> (`scripts/normalize_google_maps_results.py`) were **deleted**, not disabled.
+> They needed a paid Google Places credential, and this entry is keyless end to
+> end — that is now the primary condition for the whole repository, and a source
+> that needs a credential is out. The arithmetic below is kept as the record of
+> what the lever was worth, so nobody re-derives it and re-adds the connector.
+
+It proved identity by **website domain match**
+(`google_places_website_domain_match`), which is the strongest non-registry proof
+we have — restricted to domain match only and dropping the fuzzy name+address
+fallback would have kept precision at 1.0.
 
 - Cost: Places API (New) Text Search ≈ $32 / 1,000 and Place Details ≈ $17 /
   1,000 → **≈ $49 per 1,000 companies**, i.e. $4.90 per 100, inside the
@@ -139,8 +147,10 @@ the fuzzy name+address fallback to keep precision at 1.0.
   companies. At 0.5 coverage on both fields that is
   (0.5−0.032)/6×50 × 2 = **+7.8 proxy points** (22.4 → 30.2). At 0.7 it is
   +11.1 (→ 33.5).
-- Cost of adopting it: it stops being a keyless entry. That is a policy
-  decision, not a technical one.
+- Why it is closed anyway: it needs a credential tied to our own account, so the
+  run cannot be reproduced by the organiser's clean machine, and the safety check
+  that stopped this entry once already flags exactly this pattern. Keyless is
+  not a trade-off here; it is the condition.
 
 ## 5. What is not worth doing
 
@@ -158,18 +168,20 @@ the fuzzy name+address fallback to keep precision at 1.0.
 
 ## Recommendation
 
-Recall is **structurally capped at ≈22.4/50** for a keyless entry. Two honest
-paths:
+Recall is **structurally capped at ≈22.4/50** for a keyless entry. The keyless
+path is the only open path: the entry is keyless end to end by design (see
+[`../KEYLESS.md`](../KEYLESS.md)), every paid or keyed connector was deleted on
+29 Nov 2026, and the organiser's clean machine must be able to reproduce the
+run without a credential of ours.
 
-1. **Stay keyless** — accept 22.4, and spend the remaining effort on the
+1. **Stay keyless** — accept ≈22.4 and spend the remaining effort on the
    submission deliverable. Nothing else in recall will move without a new
-   source.
-2. **Add Google Places** — one key, ≈$0 within the monthly credit, identity by
-   domain match, expected 22.4 → 30.2. Still short of the 65 qualification gate,
-   but the single largest change available.
-
-Both are defensible; mixing them is not. Enabling Places while still claiming
-"no API key, no account" in the submission would be a false statement.
+   *keyless* source.
+2. **Do not re-add a keyed connector** — the Google Places arithmetic in
+   section 4 (+7.8 to +11.1 proxy points) is the largest single lever that
+   exists, and it is closed precisely because it needs a credential. Re-adding
+   it would make the entry unreproducible on the organiser's machine and would
+   trip the same safety check that stopped this entry once.
 
 ## 6. Why the six-field proxy is near-maxed but per-company depth is not
 

@@ -116,3 +116,9 @@ actually measure.
 `--google-places` still exists as an explicit opt-in for experiments, but the
 keyless end-to-end run never enables it, and even if it does, its rows are
 dropped at consolidation because their host is excluded.
+
+> **Superseded 2026-11-29.** The `--google-places` flag no longer exists: the
+> Google Places connector and every other paid or keyed connector were deleted
+> from the tree (commit `635f650a`), so there is no opt-in left to enable.
+> `tests/test_external_pipeline_stages.py` now pins that the pipeline contains
+> no flag, stage or output path for a paid service.

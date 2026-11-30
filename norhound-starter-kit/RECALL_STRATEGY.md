@@ -147,9 +147,14 @@ revision.
 
 ### 1. `sentiment = 0.000` — Structurally Zero
 
-**Problem:** `sentiment_label` is only set in two places:
-- [normalize_google_maps_results.py:284](file:///home/dhanushsr/Downloads/hackathons/signalpost/norhound-starter-kit/scripts/normalize_google_maps_results.py) — not run
-- the model-summary script — removed on 29 Nov 2026: it required a paid model key
+**Problem:** `sentiment_label` was only set in two places:
+- the Google Maps normaliser — **deleted** on 29 Nov 2026: it needed a paid
+  Google Places credential, and this entry is keyless end to end
+- the model-summary script — **deleted** on 29 Nov 2026: it required a paid
+  model key
+
+Neither path exists any more, so `sentiment_label` is derived deterministically
+from the rating (below).
 
 Our Fagfolkguiden connector extracts `metrics.rating` (e.g., 4.9/5) but **never sets `sentiment_label`**.
 
@@ -174,7 +179,7 @@ No model, no API. **Caps at 0.032** (32 companies have ratings).
 **Problem:** NAV feed only reaches 41 companies in our 1,000-company batch (despite 3,625 orgs in the full index). Company-site job extraction yields 152 postings but from very few companies.
 
 **Fix needed:**
-- **Finn.no** — Norway's #1 job board. Would dramatically increase coverage.
+- ~~**Finn.no** — Norway's #1 job board.~~ **vetoed**: no organisation numbers on the site, and the terms forbid the use. The connector was deleted on 29 Nov 2026 and must not be reintroduced. See `docs/evidence/whyfinndoesntwork.md`.
 - Deeper company-site crawl for `/karriere`, `/ledige-stillinger` pages with actual job listings (not just page detection)
 
 ---
@@ -211,14 +216,22 @@ Current news observations carry only `evidence_span` = page title. Under the cur
 
 ---
 
-### Strategy 3: Finn.no Job Connector (High Impact, +3-6 pts)
+### Strategy 3: Finn.no Job Connector — **vetoed, not to be built**
+
+> [!IMPORTANT]
+> **Superseded 29 Nov 2026.** Finn.no carries no organisation numbers and its
+> terms forbid the use, so the connector was deleted and the strategy is closed.
+> It is kept here as the record of why the lever was abandoned. The hiring
+> recall now comes from NAV's official feed, the public ATS boards reached
+> through the company's own site, and role cards extracted from company
+> sitemaps.
 
 > **Effort:** 4-6 hours | **Impact:** workforce_jobs 0.041 → potentially 0.15-0.30 | **Recall gain:** ~+3-6 pts
 
 Finn.no is Norway's largest job board. Their job search API is publicly accessible.
 
-**Implementation:**
-1. Build a `run_finn_jobs_connector.py` script
+**Implementation (never adopted):**
+1. Build a `run_finn_jobs_connector.py` script — **deleted, do not recreate**
 2. Search by company name (org number not in Finn's schema)
 3. Verify entity match using Brreg registry (name + address matching)
 4. Each real job posting qualifies as a `job_posting` signal with exact role card data

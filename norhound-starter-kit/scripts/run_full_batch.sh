@@ -16,6 +16,9 @@
 # page or an official open registry, and every paid connector was removed. The
 # run is fail-fast: the first failing stage stops it.
 #
+# KEYLESS: no API key, no login, no paid account, external cost $0. See
+# KEYLESS.md at the repository root.
+#
 # Usage:
 #   scripts/run_full_batch.sh                 # full 1,000-company run
 #   ENTRY_MANIFEST=smoke30.jsonl scripts/run_full_batch.sh   # smaller batch
@@ -54,6 +57,10 @@ DOMAIN_INDEX="${DOMAIN_INDEX:-data/registry-domain-unique.jsonl.gz}"
 
 say() { printf '\n=== %s ===\n' "$*"; }
 run() { printf '+ %s\n' "$*"; "$@"; }
+# The keyless marker is printed while the run happens, not only documented:
+# every artifact the run writes (the run report, every envelope, every page
+# of the viewer) carries it too.
+keyless() { printf 'KEYLESS: no API key, no login, no paid account — external cost $0.\n'; }
 
 # Same interpreter choice as run_official_batch.sh: the project venv, then
 # `uv run`, then a plain interpreter, so the run does not depend on which
@@ -71,6 +78,7 @@ py() { run "${PY[@]}" "$@"; }
 pys() { "${PY[@]}" "$@"; }
 
 say "0. official inputs (keyless public downloads)"
+keyless
 # The fetcher downloads to a temporary file, validates the archive and only
 # then moves it into the cache. A download that dies mid-transfer must not
 # become the official input, and the company universe is pinned to the
@@ -276,6 +284,7 @@ for name, row in fam["family_company_recall"].items():
 PY
 
 say "done"
+keyless
 printf 'artifacts: %s\n' "$OUT"
 printf 'envelopes: %s\n' "$OUT/envelopes-final.jsonl"
 printf 'measure:   %s\n' "$OUT/measure-final.json"

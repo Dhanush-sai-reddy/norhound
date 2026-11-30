@@ -32,7 +32,10 @@
 #                             capture (default 8).
 #   --min-audit N             Minimum number of audited observations (default 300).
 #
-# The run needs no API key, no login and no paid account. External cost: $0.
+# KEYLESS: the run needs no API key, no login and no paid account, and the
+# external cost is $0. Every source is a public page or an official open
+# registry, and no credential tied to our own account is read anywhere. See
+# KEYLESS.md at the repository root.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -48,6 +51,10 @@ MIN_AUDIT="${MIN_AUDIT:-300}"
 
 say() { printf '\n=== %s ===\n' "$*"; }
 run() { printf '+ %s\n' "$*"; "$@"; }
+# The keyless marker is printed while the run happens, not only documented:
+# every artifact the run writes (the run report, every envelope, every page
+# of the viewer) carries it too.
+keyless() { printf 'KEYLESS: no API key, no login, no paid account — external cost $0.\n'; }
 
 # The evaluator's machine has Python 3.12+ and may not have `uv`. Prefer the
 # project's own virtualenv, then `uv run`, then a plain interpreter: the run
@@ -88,6 +95,7 @@ done
 PIPELINE_OUT="out/run-$RUN_ID"
 
 say "1. read the supplied batch"
+keyless
 BATCH_ROWS="$(wc -l < "$BATCH" | tr -d ' ')"
 echo "batch: $BATCH ($BATCH_ROWS rows)"
 # The batch contract is one terminal envelope per input, so the input count is
@@ -217,5 +225,6 @@ print("wrong-company:       ", report["wrong_company_publications"])
 PY
 
 say "done"
+keyless
 printf 'envelopes: %s\n' "$OUT_DIR/envelopes-final.jsonl"
 printf 'run report: %s\n' "$OUT_DIR/official-run-report.json"

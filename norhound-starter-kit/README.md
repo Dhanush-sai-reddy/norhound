@@ -8,6 +8,33 @@ process at least 1,000; the repo ships a full 1,000-company run plus the
 exact commands to reproduce it. Exactly one terminal envelope is emitted per
 input organisation number — validated 1,000/1,000, no silent drops.
 
+## Keyless — the primary condition of this entry
+
+**No API key, no login, no paid account, no credential tied to our own account
+on any other service. The declared external cost per official batch is $0.**
+
+Every paid or keyed connector was **deleted** from the tree on 29 Nov 2026
+(20 Python scripts and 2 shell drivers), the pipeline has no flag, stage or
+output path for a paid service, and every stored page body goes through
+`norway_company_agent.redaction` before it is written. The statement, the two
+greps that prove it, the list of permitted sources and the measured
+clean-machine run are in **[KEYLESS.md](../KEYLESS.md)**.
+
+Check it in two commands — both return nothing at the pinned commit:
+
+```bash
+git grep -n -I -E "APIFY[_]TOKEN|GOOGLE[_]PLACES[_]KEY|FIRECRAWL[_]API[_]KEY|NVIDIA[_]API[_]KEY|BRAVE[_]SEARCH[_]API[_]KEY"
+git grep -n -I -E "AIza[0-9A-Za-z_-]{30,}|apify_api_[A-Za-z0-9]{10,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}"
+```
+
+(The `_` bracket form is deliberate: it still matches a real variable name in
+code, but does not match the command line above, so the grep stays empty even
+in the file that documents it.)
+
+`tests/test_keyless_marking.py` runs both greps over the working tree on every
+test run. The marker is carried by the run report, by every terminal envelope
+and by every page of the viewer.
+
 ## What it does
 
 - reads a batch of Norwegian organisation numbers;
@@ -74,13 +101,13 @@ envelopes, deterministic summaries, the static viewer and the recall
 measurement. Optional overrides: `COUNT`, `RUN_ID`, `WORKERS`,
 `WORKFORCE_WORKERS`, `MIN_AUDIT`, `ENTRY_MANIFEST`.
 
-### Historical paths (kept for debugging, not the submission)
+### Historical paths (not the submission)
 
-`scripts/run_one_shot.py` and `scripts/norhound_live.sh` are the earlier
-drivers. They expect precomputed external files and still mention sources the
-current pipeline no longer uses (Google Places rows, Finn job files), so they
-are **not** the reproducible path: use `run_official_batch.sh` for the
-evaluator and `run_full_batch.sh` for a local 1,000-company run.
+`scripts/norhound_live.sh` is the earlier stage-by-stage driver. The other
+earlier driver, `run_one_shot.py`, was **deleted** on 29 Nov 2026 together
+with the paid connectors it drove. `norhound_live.sh` is still **not** the
+reproducible path: use `run_official_batch.sh` for the evaluator and
+`run_full_batch.sh` for a local 1,000-company run.
 
 ---
 

@@ -202,8 +202,14 @@
 **Package:** `out/submission/` — see `norhound-starter-kit/RECALL_LEVERS.md` for the reproducible proxy
 
 ```bash
-uv run python scripts/run_one_shot.py --out out/submission
+# full keyless run, then promote the finished run into out/submission/
+bash scripts/run_full_batch.sh
+RUN_ID=<the run id it printed> bash scripts/promote_run.sh
 ```
+
+The earlier `scripts/run_one_shot.py` driver was **deleted** on 29 Nov 2026
+together with the paid connectors it drove; the keyless pipeline above is the
+reproducible path.
 
 ---
 

@@ -1,5 +1,20 @@
 # Compliance purge (proff.no) + 16 new workforce companies + duplicate-claim dedupe
 
+> [!IMPORTANT]
+> **Superseded 29 Nov 2026.** This is a dated evidence document: the history
+> stays as it happened. Two statements in it no longer describe the repository:
+>
+> - `scripts/run_one_shot.py` (the live proff.no fetch through Apify) was
+>   **deleted** — a paid scraping service needs a credential, and this entry is
+>   keyless end to end (see [`../../../KEYLESS.md`](../../../KEYLESS.md));
+> - the Google Maps reviews rows counted here came from the Apify Actor
+>   `memo23/google-maps-reviews-scraper`; that connector and every derived row
+>   were **deleted** as well, so the ratings numbers below are not comparable
+>   with the keyless numbers measured now.
+>
+> The connectors are not to be reintroduced. The current keyless inventory is
+> [`../../docs/external-connectors.md`](../../docs/external-connectors.md).
+
 **Date:** 2026-11-06 UTC
 **Branch:** `autoresearch/narrow/signalpost`
 **Scope:** exact-company external recall, entity precision ≥ 0.95, no fabricated values,

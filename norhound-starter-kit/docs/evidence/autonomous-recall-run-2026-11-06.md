@@ -1,5 +1,19 @@
 # Autonomous recall run — 2026-11-06
 
+> [!IMPORTANT]
+> **Superseded 29 Nov 2026.** This is a dated evidence document: it records
+> what was measured and built on 6 Nov 2026, and the history stays as it
+> happened. Two things in it are no longer true of the repository:
+>
+> - the Google Maps reviews connector (`scripts/run_google_maps_reviews_connector.py`)
+>   and the Google Places normaliser were **deleted** — they needed a paid
+>   credential, and this entry is keyless end to end (see [`../../../KEYLESS.md`](../../../KEYLESS.md));
+> - the ratings/reviews numbers in this file were measured with paid-derived
+>   rows, so they are **not** comparable with the keyless numbers measured now.
+>
+> The connectors are not to be reintroduced. The current keyless inventory is
+> [`../../docs/external-connectors.md`](../../docs/external-connectors.md).
+
 Goal: raise exact-company external recall without dropping entity precision (>= 0.95),
 without fabricated facts, and without violating the Signalpost source-rights rules.
 

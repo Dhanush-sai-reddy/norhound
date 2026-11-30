@@ -180,6 +180,17 @@ def build(run_dir: Path) -> dict:
         "started_at": started.isoformat().replace("+00:00", "Z") if started else None,
         "completed_at": completed.isoformat().replace("+00:00", "Z"),
         "runtime_ms": runtime_ms,
+        # The primary condition of this entry: it is keyless end to end. The
+        # marker is machine-readable so that a reader of the report does not
+        # have to read the source to know that no credential was involved.
+        "keyless": True,
+        "credentials_required": False,
+        "keyless_note": (
+            "Keyless end to end: no API key, no login, no paid account, no "
+            "credential tied to our own account on any other service. Every "
+            "source is a public page or an official open registry, so the "
+            "declared external cost is $0."
+        ),
         "requests": requests,
         "third_party_cost_usd": envelope_cost,
         "cost_note": (

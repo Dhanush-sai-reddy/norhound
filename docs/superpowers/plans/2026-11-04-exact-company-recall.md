@@ -1,5 +1,14 @@
 # Exact-company external recall — implementation plan
 
+> [!IMPORTANT]
+> **Superseded 29 Nov 2026.** This is a dated plan document: the history stays
+> as it happened. Task 3 (the Finn role cards) was never adopted — Finn.no
+> carries no organisation numbers and its terms forbid the use — and the
+> connector was **deleted** on 29 Nov 2026. It must not be recreated. This
+> entry is keyless end to end; see
+> [`../../../KEYLESS.md`](../../../KEYLESS.md)
+> for the rule and the current keyless source inventory.
+
 **Date:** 2026-11-04
 **Branch:** `autoresearch/narrow/signalpost`
 **Worktree:** `/home/dhanushsr/.local/share/opencode/worktree/85c9ea/autoresearch-improve-recall`

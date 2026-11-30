@@ -1,8 +1,19 @@
 # Why Finn.no Job Connector Was Not Integrated
 
+> [!IMPORTANT]
+> **Superseded 29 Nov 2026.** The Finn.no connector described below was
+> **deleted** from the repository, not merely left unused. It was a scraper
+> against a site whose terms forbid the use and whose pages carry no
+> organisation number, so it could never prove the exact legal entity — and a
+> keyless entry may not carry a scraper of that kind anyway. **Do not
+> reintroduce it.** This file is kept as the record of why the lever was closed.
+> The hiring recall now comes from NAV's official feed, the public ATS boards
+> reached through the company's own site, and role cards extracted from company
+> sitemaps.
+
 ## Executive Summary
 
-The Finn.no job-board connector (`scripts/run_finn_jobs_connector.py`) exists and works for live scraping, but **was not integrated into the default pipeline** because:
+The Finn.no job-board connector (`scripts/run_finn_jobs_connector.py`) existed and worked for live scraping, but **was not integrated into the default pipeline** because:
 
 1. **Tests demanded an `--offline` mode the connector doesn't have** — the test file (`tests/test_finn_jobs_connector.py`) was written for a cache-driven replay architecture, but the connector implements live search + fetch. All 14 tests failed with "unrecognized arguments: --offline".
 
@@ -10,7 +21,7 @@ The Finn.no job-board connector (`scripts/run_finn_jobs_connector.py`) exists an
 
 3. **Measured yield is small vs. effort** — NAV job feed (already built, free, official API) covers 7 orgs with 65 postings; Finn would add ~7 more orgs but requires maintaining a fragile scraper against Norway's largest job board with aggressive anti-bot measures.
 
-4. **Legal/ToS risk** — Finn.no Terms of Service prohibit systematic scraping; the connector uses polite rate limiting (1 req/s) but has no explicit permission.
+4. **Legal/ToS risk** — Finn.no Terms of Service prohibit systematic scraping; the connector uses polite rate limiting (1 req/s) but has no explicit permission. The site also carries no organisation number, so exact-entity proof was never possible from the page itself.
 
 ## Technical Details
 
@@ -65,6 +76,6 @@ If hiring recall needs a further boost after NAV is enabled, the next keyless so
 
 ## Files
 
-- `scripts/run_finn_jobs_connector.py` — live scraper, kept for reference
+- `scripts/run_finn_jobs_connector.py` — **deleted 29 Nov 2026** (live scraper; must not be recreated)
 - `tests/test_finn_jobs_connector.py` — **deleted** (orphan, demanded unimplemented interface)
 - `data/finn-cache/` — 990 MB production cache (main checkout, read-only)

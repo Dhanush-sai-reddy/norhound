@@ -45,6 +45,9 @@ CSS = (
     ".bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}"
     ".bar button{font:inherit;padding:6px 12px;border-radius:6px;border:1px solid #bbb;background:#fff;cursor:pointer}"
     ".bar button[disabled]{opacity:.45;cursor:not-allowed}"
+    ".keyless{margin:18px 0 6px;padding:8px 10px;border:1px solid #d7e0f0;border-radius:8px;"
+    "background:#f6f8fd;color:#334;font-size:12px;line-height:1.5}"
+    ".keyless b{font-weight:600}"
     "select{font:inherit;padding:6px;max-width:100%}"
     "@media (max-width:640px){.card{padding:8px}h1{font-size:20px}h2{font-size:17px}}"
 )
@@ -200,12 +203,21 @@ def _val(value: Any) -> str:
 
 
 def _page(title: str, body: str, tail: str = "") -> str:
+    # Every page carries the keyless marker: this entry reads no API key, no
+    # login and no paid account, so a reader of the viewer sees it without
+    # having to open the source.
+    footer = (
+        '<div class=keyless><b>Keyless.</b> NorHound reads no API key, no login '
+        "and no paid account: every fact on this page comes from a public page "
+        "or an official open registry, and the external cost of the run is $0. "
+        'Source policy: <a href=../../KEYLESS.md>KEYLESS.md</a>.</div>'
+    )
     return (
         "<!doctype html><html lang=en><head><meta charset=utf-8>"
         '<meta name=viewport content="width=device-width,initial-scale=1">'
         '<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><text y=%2213%22 font-size=%2213%22>🏢</text></svg>">'
         f"<title>{esc(title)}</title><style>{CSS}</style></head>"
-        f"<body>{body}{tail}</body></html>"
+        f"<body>{body}{footer}{tail}</body></html>"
     )
 
 

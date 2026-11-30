@@ -646,6 +646,10 @@ def build_envelope(profile: dict, observations: list[dict], *, started_at: str,
     requested = sum(1 for _ in observations)
     return {
         "organisation_number": str(profile.get("organisation_number")),
+        # The entry is keyless end to end: no API key, no login, no paid
+        # account. The marker travels with every terminal envelope so that a
+        # reader of the published records sees it without reading the source.
+        "keyless": True,
         "run": {
             "run_id": "contract-emit",
             "started_at": started_at,
@@ -681,6 +685,7 @@ def merge_envelope(existing: dict, built: dict) -> dict:
     the 100 MiB per-file limit of the Git host.
     """
     merged = dict(existing)
+    merged["keyless"] = True
     merged["claims"] = built.get("claims", [])
     merged["evidence"] = built.get("evidence", [])
     merged["run"] = built.get("run", merged.get("run"))
