@@ -38,6 +38,7 @@ from scripts.fetch_frozen_inputs import (  # noqa: E402
     FrozenInputError,
     ensure_input,
 )
+from scripts import fetch_frozen_inputs  # noqa: E402
 
 PAYLOAD = b'{"organisation_number":"810034882","name":"SANDNES ELEKTRISKE AS"}\n'
 
@@ -180,6 +181,104 @@ class FetchFrozenInputsTests(unittest.TestCase):
     def test_the_inputs_are_keyless_public_downloads(self) -> None:
         self.assertTrue(UNIVERSE_URL.startswith("https://builderr.ai/"))
         self.assertTrue(BRREG_URL.startswith("https://data.brreg.no/"))
+
+
+class _FakeResponse:
+    """The parts of an HTTP response the resumable downloader uses."""
+
+    def __init__(self, body: bytes, *, status: int = 200, headers: dict | None = None) -> None:
+        self._body = body
+        self.status = status
+        self.headers = headers or {"Content-Length": str(len(body))}
+
+    def read(self, size: int = -1) -> bytes:
+        if size is None or size < 0:
+            body, self._body = self._body, b""
+            return body
+        body, self._body = self._body[:size], self._body[size:]
+        return body
+
+    def getcode(self) -> int:
+        return self.status
+
+    def __enter__(self) -> "_FakeResponse":
+        return self
+
+    def __exit__(self, *exc: object) -> bool:
+        return False
+
+
+class ResumableDownloadTests(unittest.TestCase):
+    """The register snapshot is 205 MB; a dropped connection must not lose it.
+
+    The clean-machine proof of 30 Nov 2026 failed exactly here: the transfer
+    ended early, the archive was not a complete gzip stream, and the run died
+    before it started. The downloader now keeps the partial file and asks for
+    the rest with a Range request.
+    """
+
+    def _patch_urlopen(self, handler) -> None:  # noqa: ANN001
+        self._original = fetch_frozen_inputs.urllib.request.urlopen
+        fetch_frozen_inputs.urllib.request.urlopen = handler  # type: ignore[assignment]
+        self.addCleanup(
+            lambda: setattr(fetch_frozen_inputs.urllib.request, "urlopen", self._original)
+        )
+
+    def test_a_dropped_transfer_continues_from_the_bytes_already_on_disk(self) -> None:
+        import tempfile
+
+        body = _archive()
+        seen_ranges: list[str | None] = []
+
+        def handler(request, timeout=None):  # noqa: ANN001, ANN202
+            start = 0
+            range_header = request.headers.get("Range") if hasattr(request, "headers") else None
+            seen_ranges.append(range_header)
+            if range_header:
+                start = int(range_header.split("=")[1].split("-")[0])
+                return _FakeResponse(
+                    body[start:],
+                    status=206,
+                    headers={"Content-Length": str(len(body) - start)},
+                )
+            # The first response is cut short after half the file.
+            half = len(body) // 2
+            return _FakeResponse(
+                body[:half],
+                status=200,
+                headers={"Content-Length": str(len(body))},
+            )
+
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "brreg.json.gz"
+            self._patch_urlopen(handler)
+            first = fetch_frozen_inputs._stream_to_file(BRREG_URL, dest, 30.0, 0)
+            self.assertFalse(first, "a short transfer must be reported as incomplete")
+            self.assertEqual(dest.stat().st_size, len(body) // 2)
+
+            second = fetch_frozen_inputs._stream_to_file(
+                BRREG_URL, dest, 30.0, dest.stat().st_size
+            )
+            self.assertTrue(second)
+            self.assertEqual(dest.read_bytes(), body)
+            self.assertIsNotNone(seen_ranges[1], "the second attempt must ask for the rest")
+            self.assertIn("bytes=", seen_ranges[1])
+
+    def test_a_server_that_ignores_the_range_request_restarts_the_file(self) -> None:
+        """Appending to a body that starts at byte 0 would corrupt the file."""
+        import tempfile
+
+        body = _archive()
+
+        def handler(request, timeout=None):  # noqa: ANN001, ANN202
+            return _FakeResponse(body, status=200, headers={"Content-Length": str(len(body))})
+
+        with tempfile.TemporaryDirectory() as folder:
+            dest = Path(folder) / "brreg.json.gz"
+            dest.write_bytes(body[:5])
+            self._patch_urlopen(handler)
+            fetch_frozen_inputs._stream_to_file(BRREG_URL, dest, 30.0, dest.stat().st_size)
+            self.assertEqual(dest.read_bytes(), body, "the file must be rewritten, not appended to")
 
 
 if __name__ == "__main__":

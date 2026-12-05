@@ -61,6 +61,48 @@ def _http_fetch(url: str, timeout: float) -> Iterator[bytes]:
             yield chunk
 
 
+def _stream_to_file(url: str, dest: Path, timeout: float, start: int = 0) -> bool:
+    """Append the body of `url` to `dest`, resuming with a Range request.
+
+    The register snapshot is a 205 MB rolling download; a connection that dies
+    half way through used to throw the whole file away and start again, which
+    on a slow or flaky link means the run never gets the file. With `start`
+    bytes already on disk the server is asked for the rest
+    (`Range: bytes=<start>-`), and the partial file is kept between attempts.
+
+    Returns True when the server says the transfer is complete (it sent a
+    Content-Length and we read exactly that many bytes), False when the
+    transfer ended early. A server that ignores the Range request and answers
+    200 is handled by restarting the file from zero.
+    """
+    headers = {"User-Agent": USER_AGENT}
+    if start:
+        headers["Range"] = f"bytes={start}-"
+    request = urllib.request.Request(url, headers=headers)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        status = getattr(response, "status", None) or response.getcode()
+        if start and status != 206:
+            # The server ignored the range request: the body starts at byte 0,
+            # so the partial file has to be thrown away rather than appended to.
+            start = 0
+            mode = "wb"
+        else:
+            mode = "ab" if start else "wb"
+        length_header = response.headers.get("Content-Length")
+        expected = (start + int(length_header)) if length_header else None
+        written = start
+        with dest.open(mode) as handle:
+            while True:
+                chunk = response.read(CHUNK_SIZE)
+                if not chunk:
+                    break
+                handle.write(chunk)
+                written += len(chunk)
+        if expected is None:
+            return True
+        return written >= expected
+
+
 def archive_digest(path: Path) -> tuple[str, int]:
     """Return ``(sha256 of the decompressed content, decompressed byte count)``.
 
@@ -94,7 +136,7 @@ def ensure_input(
     dest: Path,
     *,
     expected_content_sha256: str | None = None,
-    attempts: int = 3,
+    attempts: int = 5,
     timeout: float = 120.0,
     fetch: Callable[[str, float], Iterable[bytes]] | None = None,
 ) -> dict:
@@ -102,8 +144,11 @@ def ensure_input(
 
     A cached file is reused only when it is a complete archive and, when a pin
     is given, when its content matches that pin. Otherwise it is replaced.
+
+    The download is resumable: a transfer that dies half way through keeps its
+    partial file and continues with a Range request on the next attempt, so a
+    flaky connection to a 205 MB file costs a retry instead of the whole run.
     """
-    fetch = fetch or _http_fetch
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
 
@@ -133,14 +178,26 @@ def ensure_input(
     last_error: Exception | None = None
     for attempt in range(1, attempts + 1):
         try:
-            _write_to_temp(url, temp, fetch, timeout)
+            if fetch is None:
+                # Real download: resumable, and the partial file survives a
+                # failed attempt.
+                start = temp.stat().st_size if temp.exists() else 0
+                complete = _stream_to_file(url, temp, timeout, start)
+                if not complete:
+                    raise FrozenInputError("the transfer ended before the announced length")
+            else:
+                # Injected fetcher (tests): write the whole body in one go.
+                _write_to_temp(url, temp, fetch, timeout)
             content_sha256, content_bytes = archive_digest(temp)
         except (OSError, EOFError, urllib.error.URLError, FrozenInputError) as exc:
             last_error = exc
-            temp.unlink(missing_ok=True)
             if attempt < attempts:
+                # Keep the partial file: the next attempt resumes it.
+                if fetch is not None:
+                    temp.unlink(missing_ok=True)
                 time.sleep(0.5 * (2 ** (attempt - 1)))
                 continue
+            temp.unlink(missing_ok=True)
             raise FrozenInputError(f"could not download {url}: {exc}") from exc
 
         if expected_content_sha256 and content_sha256 != expected_content_sha256:
@@ -189,7 +246,7 @@ def main() -> int:
     parser.add_argument("--universe", type=Path, required=True, help="Path of the company universe archive")
     parser.add_argument("--brreg", type=Path, required=True, help="Path of the register snapshot archive")
     parser.add_argument("--report", type=Path, default=None, help="Where to write the JSON report")
-    parser.add_argument("--attempts", type=int, default=3, help="Downloads to try per input")
+    parser.add_argument("--attempts", type=int, default=5, help="Downloads to try per input (each one resumes the partial file)")
     parser.add_argument("--timeout", type=float, default=120.0, help="Socket timeout per read, in seconds")
     args = parser.parse_args()
 
